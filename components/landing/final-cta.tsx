@@ -9,11 +9,11 @@ export function FinalCta() {
           Stop Building Blind.
         </h2>
         <p className="mx-auto mt-4 max-w-md text-base leading-relaxed text-muted-foreground md:text-lg">
-          Model your startup before you build it.
+          Model your startup before you invest time or capital.
         </p>
         <div className="mt-8">
           <Link href="/dashboard">
-            <Button size="lg">Run Your First Analysis</Button>
+            <Button size="lg">Start Your Analysis</Button>
           </Link>
         </div>
       </div>
