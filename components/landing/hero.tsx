@@ -1,11 +1,16 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { DashboardMockup } from "./dashboard-mockup"
+import { NetworkGraph } from "./network-graph"
 
 export function Hero() {
   return (
-    <section className="py-20 md:py-28">
-      <div className="mx-auto max-w-6xl px-6">
+    <section className="relative overflow-hidden py-20 md:py-28">
+      {/* 3D network background - positioned behind content */}
+      <div className="pointer-events-none absolute inset-0 opacity-60">
+        <NetworkGraph />
+      </div>
+
+      <div className="relative z-10 mx-auto max-w-6xl px-6">
         <div className="flex flex-col items-start gap-12 lg:flex-row lg:items-center lg:gap-16">
           {/* Left content */}
           <div className="flex-1">
@@ -21,7 +26,11 @@ export function Hero() {
                 <Button size="lg">Analyze Your Idea</Button>
               </Link>
               <Link href="/dashboard">
-                <Button variant="ghost" size="lg" className="text-muted-foreground">
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  className="text-muted-foreground"
+                >
                   View Demo
                 </Button>
               </Link>
@@ -31,9 +40,11 @@ export function Hero() {
             </p>
           </div>
 
-          {/* Right - Dashboard mockup */}
-          <div className="w-full max-w-md flex-shrink-0 lg:max-w-sm xl:max-w-md">
-            <DashboardMockup />
+          {/* Right - 3D network graph focal point */}
+          <div className="hidden w-full max-w-md flex-shrink-0 lg:block lg:max-w-sm xl:max-w-md">
+            <div className="aspect-square">
+              <NetworkGraph />
+            </div>
           </div>
         </div>
       </div>
