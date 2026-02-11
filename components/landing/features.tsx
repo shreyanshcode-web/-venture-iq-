@@ -1,9 +1,14 @@
+"use client"
+
 import {
   Card,
   CardHeader,
   CardTitle,
   CardDescription,
 } from "@/components/ui/card"
+import { SectionCanvas } from "./section-canvas"
+import { FeaturesSceneInner } from "./scenes/features-scene"
+import { useSectionScroll } from "@/hooks/use-section-scroll"
 
 const features = [
   {
@@ -74,9 +79,15 @@ const features = [
 ]
 
 export function Features() {
+  const { ref, progress } = useSectionScroll()
+
   return (
-    <section id="features" className="py-20 md:py-28">
-      <div className="mx-auto max-w-6xl px-6">
+    <section ref={ref} id="features" className="relative overflow-hidden py-20 md:py-28">
+      <SectionCanvas className="opacity-50">
+        <FeaturesSceneInner progress={progress} />
+      </SectionCanvas>
+
+      <div className="relative z-10 mx-auto max-w-6xl px-6">
         <div className="mb-12">
           <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
             Everything you need to evaluate a venture.

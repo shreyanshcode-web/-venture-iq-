@@ -1,9 +1,14 @@
+"use client"
+
 import {
   Card,
   CardHeader,
   CardTitle,
   CardDescription,
 } from "@/components/ui/card"
+import { SectionCanvas } from "./section-canvas"
+import { SupportSceneInner } from "./scenes/support-scene"
+import { useSectionScroll } from "@/hooks/use-section-scroll"
 
 const blocks = [
   {
@@ -73,9 +78,15 @@ const blocks = [
 ]
 
 export function Support() {
+  const { ref, progress } = useSectionScroll()
+
   return (
-    <section id="support" className="border-t border-border py-20 md:py-28">
-      <div className="mx-auto max-w-6xl px-6">
+    <section ref={ref} id="support" className="relative overflow-hidden border-t border-border py-20 md:py-28">
+      <SectionCanvas className="opacity-35">
+        <SupportSceneInner progress={progress} />
+      </SectionCanvas>
+
+      <div className="relative z-10 mx-auto max-w-6xl px-6">
         <div className="mb-12">
           <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
             Support

@@ -1,3 +1,9 @@
+"use client"
+
+import { SectionCanvas } from "./section-canvas"
+import { ProcessSceneInner } from "./scenes/process-scene"
+import { useSectionScroll } from "@/hooks/use-section-scroll"
+
 const steps = [
   {
     number: "01",
@@ -20,9 +26,19 @@ const steps = [
 ]
 
 export function HowItWorks() {
+  const { ref, progress } = useSectionScroll()
+
   return (
-    <section id="how-it-works" className="border-t border-border bg-card py-20 md:py-28">
-      <div className="mx-auto max-w-6xl px-6">
+    <section
+      ref={ref}
+      id="how-it-works"
+      className="relative overflow-hidden border-t border-border bg-card py-20 md:py-28"
+    >
+      <SectionCanvas className="opacity-40">
+        <ProcessSceneInner progress={progress} />
+      </SectionCanvas>
+
+      <div className="relative z-10 mx-auto max-w-6xl px-6">
         <div className="mb-14">
           <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
             How VentureIQ Works

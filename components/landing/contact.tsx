@@ -4,11 +4,20 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Card } from "@/components/ui/card"
+import { SectionCanvas } from "./section-canvas"
+import { ContactSceneInner } from "./scenes/contact-scene"
+import { useSectionScroll } from "@/hooks/use-section-scroll"
 
 export function Contact() {
+  const { ref, progress } = useSectionScroll()
+
   return (
-    <section id="contact" className="border-t border-border py-20 md:py-28">
-      <div className="mx-auto max-w-6xl px-6">
+    <section ref={ref} id="contact" className="relative overflow-hidden border-t border-border py-20 md:py-28">
+      <SectionCanvas className="opacity-40">
+        <ContactSceneInner progress={progress} />
+      </SectionCanvas>
+
+      <div className="relative z-10 mx-auto max-w-6xl px-6">
         <div className="mb-12">
           <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
             Contact

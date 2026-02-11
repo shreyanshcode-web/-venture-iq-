@@ -1,3 +1,5 @@
+"use client"
+
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import {
@@ -8,6 +10,9 @@ import {
   CardContent,
   CardFooter,
 } from "@/components/ui/card"
+import { SectionCanvas } from "./section-canvas"
+import { PricingSceneInner } from "./scenes/pricing-scene"
+import { useSectionScroll } from "@/hooks/use-section-scroll"
 
 const tiers = [
   {
@@ -54,9 +59,15 @@ const tiers = [
 ]
 
 export function Pricing() {
+  const { ref, progress } = useSectionScroll()
+
   return (
-    <section id="pricing" className="py-20 md:py-28">
-      <div className="mx-auto max-w-6xl px-6">
+    <section ref={ref} id="pricing" className="relative overflow-hidden py-20 md:py-28">
+      <SectionCanvas className="opacity-40">
+        <PricingSceneInner progress={progress} />
+      </SectionCanvas>
+
+      <div className="relative z-10 mx-auto max-w-6xl px-6">
         <div className="mb-12">
           <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
             Pricing
