@@ -1,33 +1,25 @@
-import { TopNav } from "@/components/top-nav"
-import { SuccessProbability } from "@/components/success-probability"
-import { RiskOverview } from "@/components/risk-overview"
-import { CapitalRunway } from "@/components/capital-runway"
-import { MonteCarloSimulation } from "@/components/monte-carlo-simulation"
-import { AiAnalysis } from "@/components/ai-analysis"
+import { LandingNav } from "@/components/landing/nav"
+import { Hero } from "@/components/landing/hero"
+import { SocialProof } from "@/components/landing/social-proof"
+import { Features } from "@/components/landing/features"
+import { HowItWorks } from "@/components/landing/how-it-works"
+import { Enterprise } from "@/components/landing/enterprise"
+import { FinalCta } from "@/components/landing/final-cta"
+import { Footer } from "@/components/landing/footer"
 
-export default function DashboardPage() {
+export default function LandingPage() {
   return (
     <div className="min-h-screen bg-background">
-      <TopNav />
-      <main className="mx-auto max-w-7xl px-6 py-8">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Overview of your venture analysis and risk assessment
-          </p>
-        </div>
-        <div className="flex flex-col gap-6">
-          <SuccessProbability />
-          <RiskOverview />
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <CapitalRunway />
-            <MonteCarloSimulation />
-          </div>
-          <AiAnalysis />
-        </div>
+      <LandingNav />
+      <main>
+        <Hero />
+        <SocialProof />
+        <Features />
+        <HowItWorks />
+        <Enterprise />
+        <FinalCta />
       </main>
+      <Footer />
     </div>
   )
 }
