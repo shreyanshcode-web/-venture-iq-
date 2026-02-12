@@ -1,0 +1,22 @@
+# VentureIQ Task Breakdown
+
+- [ ] Project Planning & Research <!-- id: 0 -->
+    - [x] Analyze Requirements & Flowpath Files <!-- id: 1 -->
+    - [ ] Create Master Plan & Implementation Plan <!-- id: 2 -->
+    - [ ] Define Data Models (Risk, Simulation, Financials) <!-- id: 3 -->
+- [ ] Backend Development <!-- id: 4 -->
+    - [ ] Setup Database (PostgreSQL + Drizzle/Prisma) <!-- id: 5 -->
+    - [ ] Setup Authentication (NextAuth) <!-- id: 6 -->
+    - [ ] Create API Routes <!-- id: 7 -->
+        - [ ] /api/risk-assessment <!-- id: 8 -->
+        - [ ] /api/monte-carlo <!-- id: 9 -->
+        - [ ] /api/financials <!-- id: 10 -->
+- [ ] Frontend Integration <!-- id: 11 -->
+    - [ ] Connect RiskOverview to API <!-- id: 12 -->
+    - [ ] Connect MonteCarloSimulation to API <!-- id: 13 -->
+    - [ ] Implement Dashboard Data Fetching <!-- id: 14 -->
+- [ ] ML Modeling & Simulation (Future) <!-- id: 15 -->
+    - [ ] Implement Python/Microservice for heavy compute? <!-- id: 16 -->
+- [ ] Verification <!-- id: 17 -->
+    - [ ] Test API Endpoints <!-- id: 18 -->
+    - [ ] Verify End-to-End User Flow <!-- id: 19 -->

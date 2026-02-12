@@ -17,7 +17,18 @@ import {
   YAxis,
 } from "recharts"
 
-const conservative = [
+interface SimulationDataPoint {
+  year: string;
+  p10: number;
+  median: number;
+  p90: number;
+}
+
+interface MonteCarloSimulationProps {
+  scenarios?: Record<string, SimulationDataPoint[]>;
+}
+
+const defaultConservative = [
   { year: "Y1", p10: 800, median: 1000, p90: 1200 },
   { year: "Y2", p10: 600, median: 900, p90: 1100 },
   { year: "Y3", p10: 400, median: 750, p90: 1000 },
@@ -25,7 +36,7 @@ const conservative = [
   { year: "Y5", p10: 50, median: 350, p90: 700 },
 ]
 
-const expected = [
+const defaultExpected = [
   { year: "Y1", p10: 900, median: 1200, p90: 1500 },
   { year: "Y2", p10: 800, median: 1300, p90: 1800 },
   { year: "Y3", p10: 700, median: 1400, p90: 2200 },
@@ -33,7 +44,7 @@ const expected = [
   { year: "Y5", p10: 500, median: 1700, p90: 3500 },
 ]
 
-const aggressive = [
+const defaultAggressive = [
   { year: "Y1", p10: 1000, median: 1400, p90: 2000 },
   { year: "Y2", p10: 1100, median: 2000, p90: 3200 },
   { year: "Y3", p10: 1200, median: 2800, p90: 5000 },
@@ -41,13 +52,13 @@ const aggressive = [
   { year: "Y5", p10: 1400, median: 5200, p90: 11000 },
 ]
 
-const scenarios: Record<string, typeof conservative> = {
-  conservative,
-  expected,
-  aggressive,
+const defaultScenarios: Record<string, SimulationDataPoint[]> = {
+  conservative: defaultConservative,
+  expected: defaultExpected,
+  aggressive: defaultAggressive,
 }
 
-function SimChart({ data }: { data: typeof conservative }) {
+function SimChart({ data }: { data: SimulationDataPoint[] }) {
   return (
     <div className="h-64 w-full">
       <ResponsiveContainer width="100%" height="100%">
@@ -115,7 +126,7 @@ function SimChart({ data }: { data: typeof conservative }) {
   )
 }
 
-export function MonteCarloSimulation() {
+export function MonteCarloSimulation({ scenarios = defaultScenarios }: MonteCarloSimulationProps) {
   return (
     <Card>
       <CardHeader>

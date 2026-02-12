@@ -7,14 +7,18 @@ import {
 import { Progress } from "@/components/ui/progress"
 import { cn } from "@/lib/utils"
 
-const risks = [
-  { name: "Market Risk", status: "High" as const, value: 78 },
-  { name: "Funding Risk", status: "Medium" as const, value: 55 },
-  { name: "Team Risk", status: "Low" as const, value: 22 },
-  { name: "Product Risk", status: "Medium" as const, value: 48 },
-  { name: "Regulatory Risk", status: "Low" as const, value: 18 },
-  { name: "Competition Risk", status: "High" as const, value: 72 },
-]
+interface RiskAssessment {
+  marketRisk: number;
+  fundingRisk: number;
+  teamRisk: number;
+  productRisk: number;
+  regulatoryRisk: number;
+  competitionRisk: number;
+}
+
+interface RiskOverviewProps {
+  riskAssessment?: RiskAssessment | null;
+}
 
 const statusStyles: Record<string, string> = {
   Low: "bg-success/10 text-success",
@@ -28,7 +32,35 @@ const progressStyles: Record<string, string> = {
   High: "[&>div]:bg-destructive",
 }
 
-export function RiskOverview() {
+function getStatus(value: number) {
+  if (value < 33) return "Low";
+  if (value < 66) return "Medium";
+  return "High";
+}
+
+export function RiskOverview({ riskAssessment }: RiskOverviewProps) {
+  // Default values if no data provided
+  const data = riskAssessment || {
+    marketRisk: 0,
+    fundingRisk: 0,
+    teamRisk: 0,
+    productRisk: 0,
+    regulatoryRisk: 0,
+    competitionRisk: 0,
+  };
+
+  const risks = [
+    { name: "Market Risk", value: data.marketRisk },
+    { name: "Funding Risk", value: data.fundingRisk },
+    { name: "Team Risk", value: data.teamRisk },
+    { name: "Product Risk", value: data.productRisk },
+    { name: "Regulatory Risk", value: data.regulatoryRisk },
+    { name: "Competition Risk", value: data.competitionRisk },
+  ].map(r => ({
+    ...r,
+    status: getStatus(r.value)
+  }));
+
   return (
     <Card>
       <CardHeader>
