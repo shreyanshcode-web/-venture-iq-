@@ -100,9 +100,7 @@ function GridFloor() {
             <bufferGeometry>
                 <bufferAttribute
                     attach="attributes-position"
-                    count={points.length / 3}
-                    array={points}
-                    itemSize={3}
+                    args={[points, 3]}
                 />
             </bufferGeometry>
             <lineBasicMaterial color={GRID_COLOR} transparent opacity={0.1} />

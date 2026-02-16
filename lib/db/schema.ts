@@ -1,18 +1,21 @@
 import {
-    pgTable,
+    mysqlTable,
     text,
     timestamp,
-    integer,
-    jsonb,
-    uuid,
-} from "drizzle-orm/pg-core";
+    int,
+    json,
+    varchar,
+} from "drizzle-orm/mysql-core";
 import { relations } from "drizzle-orm";
+import { randomUUID } from "crypto";
 
 // ── Users ──────────────────────────────────────────────
-export const users = pgTable("users", {
-    id: uuid("id").defaultRandom().primaryKey(),
+export const users = mysqlTable("users", {
+    id: varchar("id", { length: 36 })
+        .$defaultFn(() => randomUUID())
+        .primaryKey(),
     name: text("name"),
-    email: text("email").notNull().unique(),
+    email: varchar("email", { length: 255 }).notNull().unique(),
     password: text("password"), // hashed password
     image: text("image"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -23,12 +26,14 @@ export const usersRelations = relations(users, ({ many }) => ({
 }));
 
 // ── Projects ───────────────────────────────────────────
-export const projects = pgTable("projects", {
-    id: uuid("id").defaultRandom().primaryKey(),
-    userId: uuid("user_id")
+export const projects = mysqlTable("projects", {
+    id: varchar("id", { length: 36 })
+        .$defaultFn(() => randomUUID())
+        .primaryKey(),
+    userId: varchar("user_id", { length: 36 })
         .references(() => users.id)
         .notNull(),
-    name: text("name").notNull(),
+    name: varchar("name", { length: 255 }).notNull(),
     description: text("description"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
@@ -41,17 +46,19 @@ export const projectsRelations = relations(projects, ({ one, many }) => ({
 }));
 
 // ── Risk Assessments ───────────────────────────────────
-export const riskAssessments = pgTable("risk_assessments", {
-    id: uuid("id").defaultRandom().primaryKey(),
-    projectId: uuid("project_id")
+export const riskAssessments = mysqlTable("risk_assessments", {
+    id: varchar("id", { length: 36 })
+        .$defaultFn(() => randomUUID())
+        .primaryKey(),
+    projectId: varchar("project_id", { length: 36 })
         .references(() => projects.id)
         .notNull(),
-    marketRisk: integer("market_risk").notNull().default(0),
-    fundingRisk: integer("funding_risk").notNull().default(0),
-    teamRisk: integer("team_risk").notNull().default(0),
-    productRisk: integer("product_risk").notNull().default(0),
-    regulatoryRisk: integer("regulatory_risk").notNull().default(0),
-    competitionRisk: integer("competition_risk").notNull().default(0),
+    marketRisk: int("market_risk").notNull().default(0),
+    fundingRisk: int("funding_risk").notNull().default(0),
+    teamRisk: int("team_risk").notNull().default(0),
+    productRisk: int("product_risk").notNull().default(0),
+    regulatoryRisk: int("regulatory_risk").notNull().default(0),
+    competitionRisk: int("competition_risk").notNull().default(0),
     createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -66,13 +73,15 @@ export const riskAssessmentsRelations = relations(
 );
 
 // ── Monte Carlo Simulations ────────────────────────────
-export const simulations = pgTable("simulations", {
-    id: uuid("id").defaultRandom().primaryKey(),
-    projectId: uuid("project_id")
+export const simulations = mysqlTable("simulations", {
+    id: varchar("id", { length: 36 })
+        .$defaultFn(() => randomUUID())
+        .primaryKey(),
+    projectId: varchar("project_id", { length: 36 })
         .references(() => projects.id)
         .notNull(),
-    scenarioType: text("scenario_type").notNull(), // 'conservative' | 'expected' | 'aggressive'
-    simulationData: jsonb("simulation_data").notNull(), // Array of { year, p10, median, p90 }
+    scenarioType: varchar("scenario_type", { length: 50 }).notNull(), // 'conservative' | 'expected' | 'aggressive'
+    simulationData: json("simulation_data").notNull(), // Array of { year, p10, median, p90 }
     createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

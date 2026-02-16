@@ -129,9 +129,9 @@ class MonteCarloSimulator:
             col = trajectories[:, yr]
             results.append({
                 "year": f"Y{yr}",
-                "p10": round(float(np.percentile(col, 10)), 1),
-                "median": round(float(np.median(col)), 1),
-                "p90": round(float(np.percentile(col, 90)), 1),
+                "p10": round(float(np.percentile(col, 10)), 1),  # type: ignore
+                "median": round(float(np.median(col)), 1),  # type: ignore
+                "p90": round(float(np.percentile(col, 90)), 1),  # type: ignore
             })
 
         return results

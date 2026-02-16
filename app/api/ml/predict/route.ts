@@ -2,7 +2,7 @@ export const runtime = "nodejs";
 
 import { NextRequest, NextResponse } from "next/server";
 
-const FASTAPI_URL = process.env.FASTAPI_URL || "http://100.65.197.105:8080";
+const FASTAPI_URL = process.env.FASTAPI_URL || "http://100.65.197.105:8000";
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://100.65.197.105:11434";
 const DEFAULT_LLM = "gemma:2";
 const TIMEOUT_MS = 45_000;

@@ -13,7 +13,7 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from database import get_db, create_tables, engine
-from models import Base, User, Project, CSVUpload, CSVRow, DataSourceConnection, AnalysisRun, AnalysisResult
+from models import Base, User, Project, CSVUpload, CSVRow, DataSourceConnection, AnalysisRun, AnalysisResult, Idea
 from analysis_engine import AnalysisEngine
 from sync_scheduler import scheduler, test_connection as test_db_connection
 
@@ -83,6 +83,10 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 
 # ── Routes ──────────────────────────────────────────────
+
+@app.get("/")
+def root():
+    return {"message": "Welcome to VentureIQ API!", "docs": "/docs"}
 
 # ────── POST /signup ────────────────────────────────────
 @app.post("/signup", response_model=UserResponse, status_code=status.HTTP_201_CREATED)

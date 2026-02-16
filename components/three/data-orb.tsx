@@ -11,7 +11,7 @@ import * as THREE from "three"
 function DataStream({ radius, height, turns, color, speed }: {
     radius: number; height: number; turns: number; color: string; speed: number
 }) {
-    const ref = useRef<THREE.Line>(null)
+    const ref = useRef<any>(null)
     const points = useMemo(() => {
         const pts: THREE.Vector3[] = []
         const total = 200

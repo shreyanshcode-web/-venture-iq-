@@ -97,9 +97,7 @@ function ConnectionLines() {
             <bufferGeometry>
                 <bufferAttribute
                     attach="attributes-position"
-                    count={data.length / 3}
-                    array={data}
-                    itemSize={3}
+                    args={[data, 3]}
                 />
             </bufferGeometry>
             <lineBasicMaterial color="#818cf8" transparent opacity={0.08} />

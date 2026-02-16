@@ -73,19 +73,24 @@ export async function POST(
         });
 
         if (existing) {
-            const updated = await db
+            await db
                 .update(riskAssessments)
                 .set(body)
-                .where(eq(riskAssessments.id, existing.id))
-                .returning();
-            return NextResponse.json(updated[0]);
+                .where(eq(riskAssessments.id, existing.id));
+            const updated = await db.query.riskAssessments.findFirst({
+                where: eq(riskAssessments.id, existing.id),
+            });
+            return NextResponse.json(updated);
         }
 
-        const created = await db
+        const [insertId] = await db
             .insert(riskAssessments)
             .values({ ...body, projectId })
-            .returning();
-        return NextResponse.json(created[0]);
+            .$returningId();
+        const created = await db.query.riskAssessments.findFirst({
+            where: eq(riskAssessments.id, insertId.id),
+        });
+        return NextResponse.json(created);
     } catch (error) {
         if (error instanceof z.ZodError) {
             return NextResponse.json(

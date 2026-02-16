@@ -48,7 +48,11 @@ from sklearn.neighbors import KNeighborsClassifier
 from sklearn.naive_bayes import GaussianNB
 from xgboost import XGBClassifier
 from lightgbm import LGBMClassifier
-from catboost import CatBoostClassifier
+try:
+    from catboost import CatBoostClassifier
+    HAS_CATBOOST = True
+except ImportError:
+    HAS_CATBOOST = False
 
 from sqlalchemy.orm import Session
 from database import SessionLocal
@@ -96,12 +100,14 @@ def _get_models() -> dict[str, Any]:
         "LightGBM": LGBMClassifier(
             n_estimators=200, n_jobs=-1, verbose=-1, random_state=42
         ),
-        "CatBoost": CatBoostClassifier(
-            iterations=200,
-            task_type="CPU",
-            verbose=0,
-            random_state=42,
-        ),
+        **({
+            "CatBoost": CatBoostClassifier(
+                iterations=200,
+                task_type="CPU",
+                verbose=0,
+                random_state=42,
+            )
+        } if HAS_CATBOOST else {}),
         "Gradient Boosting": GradientBoostingClassifier(
             n_estimators=200, random_state=42
         ),

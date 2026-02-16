@@ -76,7 +76,8 @@ def test_connection(conn: DataSourceConnection) -> tuple[bool, str, int]:
         ext_engine.dispose()
         return True, "Connection successful", len(tables)
     except Exception as exc:
-        return False, str(exc)[:500], 0
+        msg = str(exc)
+        return False, msg[:500], 0
 
 
 # ═══════════════════════════════════════════════════════════
@@ -163,7 +164,7 @@ class SyncScheduler:
 
     async def run_now(self) -> dict:
         """Trigger an immediate sync + analysis cycle."""
-        return await asyncio.to_thread(self._sync_cycle)
+        return await asyncio.to_thread(self._sync_cycle)  # type: ignore
 
     # ── Internal loop ───────────────────────────────────────
 
@@ -174,7 +175,7 @@ class SyncScheduler:
                 await asyncio.sleep(self.default_interval)
                 if not self.running:
                     break
-                await asyncio.to_thread(self._sync_cycle)
+                await asyncio.to_thread(self._sync_cycle)  # type: ignore
             except asyncio.CancelledError:
                 break
             except Exception:
@@ -226,10 +227,11 @@ class SyncScheduler:
                     results_summary["connections_processed"] += 1
 
                 except Exception as exc:
+                    error_msg = str(exc)
                     conn.status = "error"
-                    conn.error_message = str(exc)[:500]
+                    conn.error_message = error_msg[:500]
                     detail["status"] = "analysis_failed"
-                    detail["error"] = str(exc)[:200]
+                    detail["error"] = error_msg[:200]
                     results_summary["connections_failed"] += 1
                     logger.exception("Sync failed for connection %s", conn.name)
 

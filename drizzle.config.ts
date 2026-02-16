@@ -10,8 +10,8 @@ if (!process.env.DATABASE_URL) {
 export default defineConfig({
     schema: "./lib/db/schema.ts",
     out: "./migrations",
-    dialect: "postgresql",
+    dialect: "mysql",
     dbCredentials: {
-        url: process.env.DATABASE_URL || "postgres://localhost:5432/venture",
+        url: process.env.DATABASE_URL || "mysql://root:root@localhost:3306/ventureiq",
     },
 });

@@ -119,9 +119,7 @@ function ConnectionLines({ count = 80, radius = 2.4 }: { count?: number; radius?
             <bufferGeometry>
                 <bufferAttribute
                     attach="attributes-position"
-                    count={positions.length / 3}
-                    array={positions}
-                    itemSize={3}
+                    args={[positions, 3]}
                 />
             </bufferGeometry>
             <lineBasicMaterial color={COLORS.line} transparent opacity={0.12} />
@@ -176,6 +174,7 @@ function OrbitRing({ radius, tiltX = 0, tiltZ = 0 }: { radius: number; tiltX?: n
     const geometry = useMemo(() => new THREE.BufferGeometry().setFromPoints(points), [points])
 
     return (
+        // @ts-expect-error — R3F <line> !== SVG <line>
         <line rotation={[tiltX, 0, tiltZ]}>
             <bufferGeometry attach="geometry" {...geometry} />
             <lineBasicMaterial color={COLORS.line} transparent opacity={0.08} />

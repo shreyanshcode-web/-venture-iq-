@@ -189,3 +189,16 @@ class MLModelResult(Base):
 
     UniqueConstraint("run_label", "model_name", name="uq_run_model")
 
+
+# ── Ideas (AI Validation) ──────────────────────────────
+class Idea(Base):
+    __tablename__ = "ideas"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    content = Column(Text, nullable=False)
+    response = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+    user = relationship("User")
+

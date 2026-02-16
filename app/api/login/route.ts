@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { login } from "@/lib/auth";
+import { signToken } from "@/lib/auth";
 import bcrypt from "bcrypt";
 import { NextResponse } from "next/server";
 
@@ -37,10 +37,24 @@ export async function POST(request: Request) {
             );
         }
 
-        // Create session (set HTTP-only cookie)
-        await login({ id: user.id, email: user.email, name: user.name });
+        // Create JWT token
+        const token = await signToken({
+            id: user.id,
+            email: user.email,
+            name: user.name,
+        });
 
-        return NextResponse.json({ success: true }, { status: 200 });
+        // Build response and set cookie directly on the NextResponse
+        const response = NextResponse.json({ success: true }, { status: 200 });
+        response.cookies.set("session", token, {
+            httpOnly: true,
+            secure: process.env.NODE_ENV === "production",
+            sameSite: "lax",
+            path: "/",
+            maxAge: 60 * 60 * 24, // 24 hours
+        });
+
+        return response;
     } catch (error) {
         console.error("Login error:", error);
         return NextResponse.json(

@@ -4,7 +4,7 @@ from sqlalchemy.orm import sessionmaker, declarative_base
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "mysql+pymysql://root:root@100.65.197.105:8080/ventureiq"
+    "mysql+pymysql://ventureuser:strongpassword@100.65.197.105:3306/website"
 )
 
 engine = create_engine(

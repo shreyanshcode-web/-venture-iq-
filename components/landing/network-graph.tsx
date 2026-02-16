@@ -136,9 +136,7 @@ function Edges({
       <bufferGeometry>
         <bufferAttribute
           attach="attributes-position"
-          count={edges.length * 2}
-          array={basePositions}
-          itemSize={3}
+          args={[basePositions, 3]}
         />
       </bufferGeometry>
       <lineBasicMaterial color="#94a3b8" transparent opacity={0.18} />

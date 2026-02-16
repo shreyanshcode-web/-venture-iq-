@@ -71,16 +71,20 @@ export async function POST(
             return NextResponse.json({ error: "Not found" }, { status: 404 });
         }
 
-        const sim = await db
+        const [insertId] = await db
             .insert(simulations)
             .values({
                 projectId,
                 scenarioType: body.scenarioType,
                 simulationData: body.simulationData,
             })
-            .returning();
+            .$returningId();
 
-        return NextResponse.json(sim[0]);
+        const sim = await db.query.simulations.findFirst({
+            where: eq(simulations.id, insertId.id),
+        });
+
+        return NextResponse.json(sim);
     } catch (error) {
         if (error instanceof z.ZodError) {
             return NextResponse.json(

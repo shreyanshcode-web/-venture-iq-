@@ -22,16 +22,20 @@ export async function POST(request: Request) {
         const json = await request.json();
         const body = projectSchema.parse(json);
 
-        const project = await db
+        const [insertId] = await db
             .insert(projects)
             .values({
                 name: body.name,
                 description: body.description ?? null,
                 userId: session.user.id,
             })
-            .returning();
+            .$returningId();
 
-        return NextResponse.json(project[0]);
+        const project = await db.query.projects.findFirst({
+            where: eq(projects.id, insertId.id),
+        });
+
+        return NextResponse.json(project);
     } catch (error) {
         if (error instanceof z.ZodError) {
             return NextResponse.json(
