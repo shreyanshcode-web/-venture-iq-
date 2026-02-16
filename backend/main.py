@@ -3,7 +3,7 @@ from __future__ import annotations
 import io
 import json
 import datetime
-from typing import Optional
+from typing import Optional, List
 
 import bcrypt
 import pandas as pd
@@ -13,7 +13,9 @@ from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy.orm import Session
 
 from database import get_db, create_tables, engine
-from models import Base, User, Project, CSVUpload, CSVRow
+from models import Base, User, Project, CSVUpload, CSVRow, DataSourceConnection, AnalysisRun, AnalysisResult
+from analysis_engine import AnalysisEngine
+from sync_scheduler import scheduler, test_connection as test_db_connection
 
 # ── App ─────────────────────────────────────────────────
 app = FastAPI(
@@ -34,7 +36,7 @@ app.add_middleware(
 
 # ── Lifecycle ───────────────────────────────────────────
 @app.on_event("startup")
-def on_startup():
+async def on_startup():
     Base.metadata.create_all(bind=engine)
 
 
@@ -239,7 +241,390 @@ def create_project(body: CreateProjectRequest, db: Session = Depends(get_db)):
     return project
 
 
+# ══════════════════════════════════════════════════════════
+#  DATABASE CONNECTIONS CRUD
+# ══════════════════════════════════════════════════════════
+
+class CreateConnectionRequest(BaseModel):
+    user_id: int
+    name: str = Field(..., min_length=1, max_length=255)
+    engine_type: str = Field(..., min_length=1, max_length=50)
+    host: str = Field(..., min_length=1)
+    port: int
+    database_name: str = Field(..., min_length=1)
+    username: Optional[str] = None
+    password: Optional[str] = None
+    sync_interval_seconds: int = 60
+
+
+class ConnectionResponse(BaseModel):
+    id: int
+    user_id: int
+    name: str
+    engine_type: str
+    host: str
+    port: int
+    database_name: str
+    username: Optional[str]
+    status: str
+    is_active: bool
+    linked_to_engine: bool
+    table_count: int
+    last_sync_at: Optional[datetime.datetime]
+    error_message: Optional[str]
+    created_at: datetime.datetime
+
+    class Config:
+        from_attributes = True
+
+
+@app.post("/connections", response_model=ConnectionResponse, status_code=status.HTTP_201_CREATED)
+def create_connection(body: CreateConnectionRequest, db: Session = Depends(get_db)):
+    """Register a new database source."""
+    user = db.query(User).filter(User.id == body.user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    conn = DataSourceConnection(
+        user_id=body.user_id,
+        name=body.name,
+        engine_type=body.engine_type,
+        host=body.host,
+        port=body.port,
+        database_name=body.database_name,
+        username=body.username,
+        password_encrypted=body.password,   # In production, encrypt this
+        sync_interval_seconds=body.sync_interval_seconds,
+    )
+    db.add(conn)
+    db.commit()
+    db.refresh(conn)
+    return conn
+
+
+@app.get("/connections", response_model=List[ConnectionResponse])
+def list_connections(user_id: Optional[int] = None, db: Session = Depends(get_db)):
+    """List all configured data sources, optionally filtered by user_id."""
+    query = db.query(DataSourceConnection)
+    if user_id is not None:
+        query = query.filter(DataSourceConnection.user_id == user_id)
+    return query.order_by(DataSourceConnection.created_at.desc()).all()
+
+
+@app.delete("/connections/{connection_id}")
+def delete_connection(connection_id: int, db: Session = Depends(get_db)):
+    """Remove a data source."""
+    conn = db.query(DataSourceConnection).filter(DataSourceConnection.id == connection_id).first()
+    if not conn:
+        raise HTTPException(status_code=404, detail="Connection not found.")
+    db.delete(conn)
+    db.commit()
+    return {"message": "Connection deleted."}
+
+
+@app.post("/connections/{connection_id}/test")
+def test_connection_endpoint(connection_id: int, db: Session = Depends(get_db)):
+    """Test connectivity to a data source."""
+    conn = db.query(DataSourceConnection).filter(DataSourceConnection.id == connection_id).first()
+    if not conn:
+        raise HTTPException(status_code=404, detail="Connection not found.")
+
+    conn.status = "testing"
+    db.commit()
+
+    ok, msg, table_count = test_db_connection(conn)
+
+    conn.status = "connected" if ok else "error"
+    conn.table_count = table_count
+    conn.error_message = None if ok else msg
+    if ok:
+        conn.last_sync_at = datetime.datetime.utcnow()
+    db.commit()
+    db.refresh(conn)
+
+    return {
+        "success": ok,
+        "message": msg,
+        "table_count": table_count,
+        "status": conn.status,
+    }
+
+
+@app.post("/connections/{connection_id}/link")
+def toggle_link(connection_id: int, db: Session = Depends(get_db)):
+    """Toggle whether a connection is linked to the analysis engine."""
+    conn = db.query(DataSourceConnection).filter(DataSourceConnection.id == connection_id).first()
+    if not conn:
+        raise HTTPException(status_code=404, detail="Connection not found.")
+
+    conn.linked_to_engine = not conn.linked_to_engine
+    db.commit()
+    db.refresh(conn)
+    return {
+        "id": conn.id,
+        "linked_to_engine": conn.linked_to_engine,
+        "message": f"Connection {'linked to' if conn.linked_to_engine else 'unlinked from'} engine.",
+    }
+
+
+# ══════════════════════════════════════════════════════════
+#  ENGINE CONTROL
+# ══════════════════════════════════════════════════════════
+
+@app.post("/engine/start")
+async def engine_start():
+    """Start the sync + analysis loop."""
+    await scheduler.start()
+    return {"message": "Engine started.", **scheduler.status}
+
+
+@app.post("/engine/stop")
+async def engine_stop():
+    """Stop the sync + analysis loop."""
+    await scheduler.stop()
+    return {"message": "Engine stopped.", **scheduler.status}
+
+
+@app.get("/engine/status")
+def engine_status():
+    """Get engine state, last run, next run."""
+    return scheduler.status
+
+
+@app.post("/engine/run-now")
+async def engine_run_now():
+    """Trigger an immediate sync + analysis cycle."""
+    result = await scheduler.run_now()
+    return {"message": "Immediate analysis cycle completed.", "result": result}
+
+
+# ══════════════════════════════════════════════════════════
+#  ANALYSIS RESULTS
+# ══════════════════════════════════════════════════════════
+
+class AnalysisResultResponse(BaseModel):
+    id: int
+    connection_id: int
+    market_risk: float
+    funding_risk: float
+    team_risk: float
+    product_risk: float
+    regulatory_risk: float
+    competition_risk: float
+    overall_risk: float
+    success_probability: float
+    simulation_data: Optional[dict] = None
+    trend_data: Optional[dict] = None
+    summary: Optional[str] = None
+    created_at: datetime.datetime
+
+    class Config:
+        from_attributes = True
+
+
+@app.get("/analysis/{connection_id}/latest", response_model=Optional[AnalysisResultResponse])
+def get_latest_analysis(connection_id: int, db: Session = Depends(get_db)):
+    """Get the latest analysis result for a given data source."""
+    conn = db.query(DataSourceConnection).filter(DataSourceConnection.id == connection_id).first()
+    if not conn:
+        raise HTTPException(status_code=404, detail="Connection not found.")
+
+    result = (
+        db.query(AnalysisResult)
+        .filter(AnalysisResult.connection_id == connection_id)
+        .order_by(AnalysisResult.created_at.desc())
+        .first()
+    )
+    return result
+
+
+@app.get("/analysis/all/latest", response_model=List[AnalysisResultResponse])
+def get_all_latest_analysis(db: Session = Depends(get_db)):
+    """Get the latest analysis result for each linked connection."""
+    connections = (
+        db.query(DataSourceConnection)
+        .filter(DataSourceConnection.linked_to_engine == True)
+        .all()
+    )
+
+    results = []
+    for conn in connections:
+        result = (
+            db.query(AnalysisResult)
+            .filter(AnalysisResult.connection_id == conn.id)
+            .order_by(AnalysisResult.created_at.desc())
+            .first()
+        )
+        if result:
+            results.append(result)
+
+    return results
+
+# ══════════════════════════════════════════════════════════
+#  ML ENGINE
+# ══════════════════════════════════════════════════════════
+
+from models import StartupDataset, MLModelResult
+from ml_engine import MLPipeline, FEATURE_COLS
+from generate_dataset import generate as generate_synthetic
+
+
+class PredictRequest(BaseModel):
+    industry_growth_rate: float
+    competition_density: float
+    initial_capital: float
+    monthly_burn: float
+    founder_experience_years: float
+    team_size: int
+    customer_acquisition_cost: float
+    lifetime_value: float
+    time_to_market: float
+    market_size: float
+
+
+class MLModelResultResponse(BaseModel):
+    id: int
+    run_label: str
+    model_name: str
+    accuracy: float
+    precision_score: float
+    recall: float
+    f1_score: float
+    roc_auc: float
+    cross_val_mean: float
+    is_best: bool
+    feature_importances: Optional[dict] = None
+    confusion_matrix: Optional[list] = None
+    training_time_seconds: float
+    created_at: datetime.datetime
+
+    class Config:
+        from_attributes = True
+
+
+# ────── POST /upload-startup-dataset ───────────────────
+@app.post("/upload-startup-dataset")
+def upload_startup_dataset(
+    file: UploadFile = File(...),
+    user_id: int = Form(...),
+    db: Session = Depends(get_db),
+):
+    """Upload a startup CSV → store rows in startup_dataset table."""
+    user = db.query(User).filter(User.id == user_id).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found.")
+
+    if not file.filename or not file.filename.lower().endswith(".csv"):
+        raise HTTPException(status_code=400, detail="Only .csv files accepted.")
+
+    try:
+        contents = file.file.read()
+        df = pd.read_csv(io.BytesIO(contents))
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Failed to parse CSV: {exc}")
+
+    required_cols = set(FEATURE_COLS + ["success"])
+    missing = required_cols - set(df.columns)
+    if missing:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Missing columns: {', '.join(sorted(missing))}",
+        )
+
+    df = df.dropna(how="all")
+    count = 0
+    for _, row in df.iterrows():
+        record = StartupDataset(
+            user_id=user_id,
+            **{col: row[col] for col in FEATURE_COLS + ["success"]},
+        )
+        db.add(record)
+        count += 1
+
+    db.commit()
+    return {"message": f"{count} rows inserted into startup_dataset.", "rows_inserted": count}
+
+
+# ────── POST /generate-dataset ────────────────────────
+@app.post("/generate-dataset")
+def generate_dataset_endpoint(
+    rows: int = 1000,
+    seed: int = 42,
+    db: Session = Depends(get_db),
+):
+    """Generate synthetic startup data for testing."""
+    data = generate_synthetic(rows, seed)
+    for row in data:
+        db.add(StartupDataset(**row))
+    db.commit()
+
+    success_count = sum(1 for r in data if r["success"] == 1)
+    return {
+        "message": f"{len(data)} synthetic rows generated.",
+        "rows_inserted": len(data),
+        "success_count": success_count,
+        "failure_count": len(data) - success_count,
+    }
+
+
+# ────── POST /train-models ────────────────────────────
+@app.post("/train-models")
+def train_models_endpoint(db: Session = Depends(get_db)):
+    """Train all 12 ML models in parallel. Returns ranked results."""
+    pipeline = MLPipeline(db=db)
+    try:
+        results = pipeline.run()
+        return {
+            "message": f"Training complete. {len(results)} models evaluated.",
+            "best_model": next((r["model_name"] for r in results if r["is_best"]), None),
+            "results": results,
+        }
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Training failed: {exc}")
+
+
+# ────── POST /predict ─────────────────────────────────
+@app.post("/predict")
+def predict_endpoint(body: PredictRequest):
+    """Predict startup survival probability using the best trained model."""
+    features = body.model_dump()
+    try:
+        result = MLPipeline.predict(features)
+        return {"success": True, **result}
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=400,
+            detail="No trained model found. Run /train-models first.",
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Prediction failed: {exc}")
+
+
+# ────── GET /model-results ────────────────────────────
+@app.get("/model-results", response_model=List[MLModelResultResponse])
+def get_model_results(run_label: Optional[str] = None, db: Session = Depends(get_db)):
+    """Get all model metrics for dashboard cards. Optionally filter by run_label."""
+    query = db.query(MLModelResult)
+    if run_label:
+        query = query.filter(MLModelResult.run_label == run_label)
+    else:
+        # Get latest run
+        latest = (
+            db.query(MLModelResult.run_label)
+            .order_by(MLModelResult.created_at.desc())
+            .first()
+        )
+        if latest:
+            query = query.filter(MLModelResult.run_label == latest[0])
+
+    return query.order_by(MLModelResult.roc_auc.desc()).all()
+
+
 # ── Health ──────────────────────────────────────────────
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "engine": scheduler.status}
+
+

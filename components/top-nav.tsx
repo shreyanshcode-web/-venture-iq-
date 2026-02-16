@@ -1,17 +1,20 @@
 "use client"
 
 import { cn } from "@/lib/utils"
-import { useState } from "react"
+import Link from "next/link"
+import { usePathname } from "next/navigation"
 
 const navItems = [
-  { label: "Dashboard", href: "#" },
-  { label: "Risk Analysis", href: "#" },
-  { label: "Simulations", href: "#" },
-  { label: "Reports", href: "#" },
+  { label: "Dashboard", href: "/dashboard" },
+  { label: "Connections", href: "/connections" },
+  { label: "Risk Analysis", href: "/risk-analysis" },
+  { label: "Simulations", href: "/simulations" },
+  { label: "Reports", href: "/reports" },
+  { label: "Engine", href: "/engine" },
 ]
 
 export function TopNav() {
-  const [active, setActive] = useState("Dashboard")
+  const pathname = usePathname()
 
   return (
     <header className="border-b border-border bg-card">
@@ -21,24 +24,26 @@ export function TopNav() {
             VentureIQ
           </span>
           <nav className="hidden items-center gap-1 md:flex" role="navigation" aria-label="Main navigation">
-            {navItems.map((item) => (
-              <button
-                key={item.label}
-                type="button"
-                onClick={() => setActive(item.label)}
-                className={cn(
-                  "relative px-3 py-1.5 text-sm font-medium transition-colors",
-                  active === item.label
-                    ? "text-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >
-                {item.label}
-                {active === item.label && (
-                  <span className="absolute inset-x-0 -bottom-[17px] h-px bg-foreground" />
-                )}
-              </button>
-            ))}
+            {navItems.map((item) => {
+              const isActive = pathname === item.href
+              return (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  className={cn(
+                    "relative px-3 py-1.5 text-sm font-medium transition-colors",
+                    isActive
+                      ? "text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {item.label}
+                  {isActive && (
+                    <span className="absolute inset-x-0 -bottom-[17px] h-px bg-foreground" />
+                  )}
+                </Link>
+              )
+            })}
           </nav>
         </div>
         <div
@@ -53,3 +58,4 @@ export function TopNav() {
     </header>
   )
 }
+

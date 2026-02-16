@@ -1,3 +1,5 @@
+export const runtime = "nodejs";
+
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { simulations, projects } from "@/lib/db/schema";

@@ -1,13 +1,13 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { NetworkGraph } from "./network-graph"
+import { ProbabilitySphere } from "@/components/three/probability-sphere"
 
 export function Hero() {
   return (
     <section className="relative overflow-hidden py-20 md:py-28">
-      {/* 3D network background - positioned behind content */}
-      <div className="pointer-events-none absolute inset-0 opacity-60">
-        <NetworkGraph />
+      {/* 3D probability sphere — full background */}
+      <div className="pointer-events-none absolute inset-0 opacity-40">
+        <ProbabilitySphere />
       </div>
 
       <div className="relative z-10 mx-auto max-w-6xl px-6">
@@ -40,10 +40,10 @@ export function Hero() {
             </p>
           </div>
 
-          {/* Right - 3D network graph focal point */}
+          {/* Right — 3D sphere focal point */}
           <div className="hidden w-full max-w-md flex-shrink-0 lg:block lg:max-w-sm xl:max-w-md">
             <div className="aspect-square">
-              <NetworkGraph />
+              <ProbabilitySphere />
             </div>
           </div>
         </div>

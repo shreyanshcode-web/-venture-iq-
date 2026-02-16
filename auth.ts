@@ -4,8 +4,14 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { users } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
+import { authConfig } from "./auth.config";
+
+// Full auth config — extends the lightweight config with the actual
+// authorize function that uses Node.js-only modules (pg, bcrypt, drizzle).
+// This file must NEVER be imported from middleware.ts.
 
 export const { auth, signIn, signOut, handlers } = NextAuth({
+    ...authConfig,
     providers: [
         Credentials({
             credentials: {
@@ -41,22 +47,4 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
             },
         }),
     ],
-    session: { strategy: "jwt" },
-    pages: {
-        signIn: "/login",
-    },
-    callbacks: {
-        async jwt({ token, user }) {
-            if (user) {
-                token.id = user.id;
-            }
-            return token;
-        },
-        async session({ session, token }) {
-            if (session.user && token.id) {
-                session.user.id = token.id as string;
-            }
-            return session;
-        },
-    },
 });
