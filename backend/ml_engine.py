@@ -56,7 +56,7 @@ except ImportError:
 
 from sqlalchemy.orm import Session
 from database import SessionLocal
-from models import StartupDataset, MLModelResult
+from models import StartupDataset, MLModelResult, TrainedModel, TrainedModelMetric, FeatureImportance
 
 warnings.filterwarnings("ignore")
 
@@ -259,6 +259,7 @@ class MLPipeline:
         db = self._get_db()
         try:
             for r in results:
+                # Legacy table (MLModelResult)
                 record = MLModelResult(
                     run_label=run_label,
                     model_name=r["model_name"],
@@ -274,6 +275,51 @@ class MLPipeline:
                     training_time_seconds=r["training_time_seconds"],
                 )
                 db.add(record)
+
+                # New Prisma-matching tables
+                import uuid
+                def _cuid(): return str(uuid.uuid4())[:25]
+                model_id = _cuid()
+
+                trained = TrainedModel(
+                    id=model_id,
+                    name=r["model_name"],
+                    algorithm=r["model_name"],
+                    version=run_label,
+                    description=f"Trained during run {run_label}",
+                    rocAuc=r["roc_auc"],
+                    accuracy=r["accuracy"],
+                    isBest=r["is_best"],
+                )
+                db.add(trained)
+
+                # Metrics
+                for metric_name, metric_value in [
+                    ("accuracy", r["accuracy"]),
+                    ("precision", r["precision_score"]),
+                    ("recall", r["recall"]),
+                    ("f1_score", r["f1_score"]),
+                    ("roc_auc", r["roc_auc"]),
+                    ("cross_val_mean", r["cross_val_mean"]),
+                    ("training_time_seconds", r["training_time_seconds"]),
+                ]:
+                    db.add(TrainedModelMetric(
+                        id=_cuid(),
+                        modelId=model_id,
+                        metricName=metric_name,
+                        metricValue=metric_value,
+                    ))
+
+                # Feature importances
+                if r.get("feature_importances"):
+                    for feat_name, importance in r["feature_importances"].items():
+                        db.add(FeatureImportance(
+                            id=_cuid(),
+                            modelId=model_id,
+                            featureName=feat_name,
+                            importance=importance,
+                        ))
+
             db.commit()
         finally:
             self._close_db(db)
@@ -355,3 +401,67 @@ class MLPipeline:
             "model_used": meta["model_name"],
             "model_roc_auc": meta["roc_auc"],
         }
+
+
+# ── Auto Feature Engineering ───────────────────────────
+class AutoFeatureEngineer:
+    """
+    Automatically generates new features from existing ones.
+    Currently supports: Interaction terms (multiplication) for top numerical features.
+    """
+    def __init__(self, top_n_features: int = 5):
+        self.top_n = top_n_features
+        self.selected_features: list[str] = []
+
+    def fit(self, df: pd.DataFrame, feature_cols: list[str]) -> None:
+        # Simple heuristic: use all provided cols or top N
+        self.selected_features = feature_cols[:self.top_n]
+
+    def transform(self, df: pd.DataFrame) -> pd.DataFrame:
+        df_new = df.copy()
+        # Generate interaction terms
+        import itertools
+        for col1, col2 in itertools.combinations(self.selected_features, 2):
+            new_col_name = f"{col1}_x_{col2}"
+            df_new[new_col_name] = df_new[col1] * df_new[col2]
+        return df_new
+
+
+# ── Drift Detection ────────────────────────────────────
+class DriftDetector:
+    """
+    Detects data drift using Population Stability Index (PSI).
+    """
+    @staticmethod
+    def calculate_psi(expected: np.ndarray, actual: np.ndarray, buckets: int = 10) -> float:
+        """
+        Calculate PSI for a single feature.
+        PSI < 0.1: No significant shift
+        PSI 0.1 - 0.25: Moderate shift
+        PSI > 0.25: Significant shift
+        """
+        def scale_range(input, min, max):
+            input += (1e-6)  # Avoid zero division
+            return (input - min) / (max - min)
+
+        breakpoints = np.linspace(0, 100, buckets + 1)
+        
+        # simple binning
+        exp_percents = np.histogram(expected, bins=buckets)[0] / len(expected)
+        act_percents = np.histogram(actual, bins=buckets)[0] / len(actual)
+
+        # Avoid zero division
+        exp_percents = np.where(exp_percents == 0, 0.0001, exp_percents)
+        act_percents = np.where(act_percents == 0, 0.0001, act_percents)
+
+        psi_value = np.sum((act_percents - exp_percents) * np.log(act_percents / exp_percents))
+        return float(psi_value)
+
+    def check_drift(self, ref_df: pd.DataFrame, curr_df: pd.DataFrame, feature_cols: list[str]) -> dict[str, float]:
+        drift_scores = {}
+        for col in feature_cols:
+            if col in ref_df.columns and col in curr_df.columns:
+                score = self.calculate_psi(ref_df[col].values, curr_df[col].values)
+                drift_scores[col] = round(score, 4)
+        return drift_scores
+

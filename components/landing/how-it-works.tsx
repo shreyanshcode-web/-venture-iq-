@@ -22,12 +22,12 @@ const steps = [
 export function HowItWorks() {
   return (
     <section id="how-it-works" className="border-t border-border bg-card py-20 md:py-28">
-      <div className="mx-auto max-w-6xl px-6">
-        <div className="mb-14">
-          <h2 className="text-balance text-2xl font-bold tracking-tight text-foreground md:text-3xl">
+      <div className="mx-auto max-w-[1280px] px-6 md:px-8 lg:px-12">
+        <div className="mb-16">
+          <h2 className="text-balance text-3xl font-bold tracking-tight text-foreground md:text-4xl lg:text-5xl">
             How VentureIQ Works
           </h2>
-          <p className="mt-3 max-w-lg text-base text-muted-foreground">
+          <p className="mt-6 max-w-xl text-lg text-muted-foreground">
             From idea to analysis in three straightforward steps.
           </p>
         </div>

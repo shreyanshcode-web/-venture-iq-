@@ -1,51 +1,48 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
-import { ProbabilitySphere } from "@/components/three/probability-sphere"
+import { FusingGlobes } from "@/components/three/fusing-globes"
 
 export function Hero() {
   return (
-    <section className="relative overflow-hidden py-20 md:py-28">
-      {/* 3D probability sphere — full background */}
-      <div className="pointer-events-none absolute inset-0 opacity-40">
-        <ProbabilitySphere />
+    <section className="relative flex min-h-[90vh] flex-col justify-center overflow-hidden pt-32 pb-16 md:pt-0 md:pb-0">
+      {/* 3D Background - Fusing Globes */}
+      <div className="absolute inset-0 pointer-events-none select-none overflow-hidden opacity-40">
+        <FusingGlobes />
+        {/* Gradient Mask for fading edges */}
+        <div className="absolute inset-0 bg-gradient-to-b from-background via-transparent to-background" />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-6xl px-6">
-        <div className="flex flex-col items-start gap-12 lg:flex-row lg:items-center lg:gap-16">
-          {/* Left content */}
-          <div className="flex-1">
-            <h1 className="text-balance text-4xl font-bold leading-tight tracking-tight text-foreground md:text-5xl lg:text-[3.25rem]">
-              Make Startup Decisions with Probabilistic Intelligence.
-            </h1>
-            <p className="mt-5 max-w-lg text-pretty text-base leading-relaxed text-muted-foreground md:text-lg">
-              VentureIQ analyzes your idea, simulates risk, and predicts
-              survival probability before you invest time or capital.
-            </p>
-            <div className="mt-8 flex items-center gap-4">
-              <Link href="/dashboard">
-                <Button size="lg">Analyze Your Idea</Button>
-              </Link>
-              <Link href="/dashboard">
-                <Button
-                  variant="ghost"
-                  size="lg"
-                  className="text-muted-foreground"
-                >
-                  View Demo
-                </Button>
-              </Link>
-            </div>
-            <p className="mt-6 text-sm text-muted-foreground">
-              Built for founders, incubators, and early-stage investors.
-            </p>
+      <div className="container relative z-10 mx-auto max-w-[1280px] px-6 md:px-8 lg:px-12 text-center">
+        <div className="flex flex-col items-center gap-8 md:gap-10">
+          <h1 className="max-w-4xl text-balance text-4xl font-bold leading-tight tracking-tight text-foreground md:text-6xl lg:text-[5rem]">
+            Make Startup Decisions with Probabilistic Intelligence.
+          </h1>
+
+          <p className="max-w-2xl text-pretty text-base leading-relaxed text-muted-foreground md:text-xl md:leading-normal">
+            VentureIQ analyzes your idea, simulates risk, and predicts
+            survival probability before you invest time or capital.
+          </p>
+
+          <div className="mt-2 flex w-full flex-col items-center justify-center gap-4 px-4 sm:flex-row sm:px-0">
+            <Link href="/dashboard" className="w-full sm:w-auto">
+              <Button size="lg" className="h-12 w-full px-8 text-base shadow-lg transition-all hover:shadow-xl sm:w-auto">
+                Analyze Your Idea
+              </Button>
+            </Link>
+            <Link href="#features" className="w-full sm:w-auto">
+              <Button
+                variant="ghost"
+                size="lg"
+                className="h-12 w-full px-8 text-base text-muted-foreground hover:bg-slate-100 dark:hover:bg-slate-800 sm:w-auto"
+              >
+                View Demo
+              </Button>
+            </Link>
           </div>
 
-          {/* Right — 3D sphere focal point */}
-          <div className="hidden w-full max-w-md flex-shrink-0 lg:block lg:max-w-sm xl:max-w-md">
-            <div className="aspect-square">
-              <ProbabilitySphere />
-            </div>
-          </div>
+          <p className="mt-4 text-sm font-medium text-slate-500">
+            Trusted by 500+ founders and investors.
+          </p>
         </div>
       </div>
     </section>

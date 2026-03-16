@@ -3,6 +3,7 @@
 import { TopNav } from "@/components/top-nav"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
+import { ChatInterface } from "@/components/chat-interface"
 import dynamic from "next/dynamic"
 
 const RiskGlobe = dynamic(
@@ -165,7 +166,29 @@ export default function RiskAnalysisPage() {
                         </CardContent>
                     </Card>
                 </div>
+
+                <ChatSection />
             </main>
+        </div>
+    )
+}
+
+function ChatSection() {
+    return (
+        <div className="mt-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="text-base font-semibold">AI Validator</CardTitle>
+                    <CardDescription>
+                        Pitch your idea to get instant feedback on potential risks.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="aspect-[4/3] w-full">
+                        <ChatInterface />
+                    </div>
+                </CardContent>
+            </Card>
         </div>
     )
 }

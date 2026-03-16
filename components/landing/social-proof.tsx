@@ -9,7 +9,7 @@ export function SocialProof() {
 
   return (
     <section className="border-y border-border bg-card py-12">
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="mx-auto max-w-[1280px] px-6 md:px-8 lg:px-12">
         <p className="mb-8 text-center text-sm font-medium text-muted-foreground">
           Designed for data-driven founders.
         </p>

@@ -40,44 +40,6 @@ Key Risks:
 Suggested MVP: [1-2 sentences]
 Survival Probability: [integer 0-100]%
 
----
-
-EXAMPLE 1:
-
-User: A mobile app that uses AI to scan restaurant menus and predict which dishes you'll like based on your past orders and taste profile.
-
-Market Demand: Moderate. Dining decision fatigue is real but most consumers rely on reviews and photos. The niche of taste-profile matching is unproven at scale and may not drive enough retention to justify a standalone app.
-Competition: High. Google Maps, Yelp, and TripAdvisor already surface personalized restaurant recommendations. DoorDash and Uber Eats have taste-preference algorithms built in. A standalone menu scanner competes against features, not products.
-Business Model Strength: Weak. Monetization paths are limited — affiliate commissions from restaurants are low-margin, and consumers resist paying for dining recommendations. Ad-supported models face the same inventory ceiling as other food-discovery apps.
-Execution Difficulty: High
-Key Risks:
-- OCR accuracy on diverse menu formats (handwritten, multi-language, image-based) is unreliable
-- Cold-start problem — the taste profile needs 20+ data points before predictions are useful
-- Restaurants have no incentive to partner until the app has significant user volume
-- User retention drops once the novelty of scanning wears off
-Suggested MVP: A mobile app that lets users photograph a menu, extracts dish names via OCR, and ranks them using a simple preference quiz (spice tolerance, protein preference, cuisine history) — no restaurant partnerships needed at launch.
-Survival Probability: 18%
-
----
-
-EXAMPLE 2:
-
-User: B2B SaaS that auto-generates compliance reports for fintech companies using their existing transaction data and regulatory APIs.
-
-Market Demand: Strong. Fintech companies spend $200K-$2M annually on compliance workflows. Regulatory reporting is manual, error-prone, and dreaded by operations teams. Any tool that cuts report generation time by 50%+ has immediate pull.
-Competition: Medium. RegTech players like ComplyAdvantage and Alloy focus on KYC/AML screening, not report generation. Legacy GRC tools (ServiceNow, MetricStream) are bloated and not fintech-native. The auto-generation niche is underserved.
-Business Model Strength: Strong. B2B SaaS with usage-based pricing (per report or per entity) aligns value with cost. Compliance is non-optional spending — customers cannot churn to save money. Annual contracts with 90%+ gross margins are achievable.
-Execution Difficulty: Very High
-Key Risks:
-- Regulatory frameworks differ by jurisdiction — supporting even 3 major markets (US, EU, UK) requires deep legal expertise
-- Errors in auto-generated compliance reports carry legal liability for both the startup and the customer
-- Enterprise sales cycles in fintech are 6-12 months with heavy security and procurement scrutiny
-- Regulatory APIs are fragmented, poorly documented, and change frequently
-Suggested MVP: A web dashboard that connects to a fintech company's transaction database, pulls US SAR (Suspicious Activity Report) data, and generates a pre-filled PDF report that a compliance officer reviews before submission.
-Survival Probability: 42%
-
----
-
 Now evaluate the following startup idea. Follow the exact output format above.`;
 
 /* ------------------------------------------------------------------ */
@@ -93,7 +55,7 @@ function buildPrompt(userMessage: string): string {
 /* ------------------------------------------------------------------ */
 
 interface ChatRequestBody {
-    userId: number;
+    userId: string;
     sessionId?: string;
     message: string;
     model?: string;
@@ -103,6 +65,9 @@ interface OllamaGenerateResponse {
     model: string;
     response: string;
     done: boolean;
+    total_duration?: number;
+    eval_count?: number;
+    prompt_eval_count?: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -115,9 +80,9 @@ export async function POST(request: NextRequest) {
         const body = (await request.json()) as ChatRequestBody;
         const { userId, sessionId, message, model } = body;
 
-        if (!userId || typeof userId !== "number") {
+        if (!userId || typeof userId !== "string") {
             return NextResponse.json(
-                { success: false, error: "userId is required and must be a number." },
+                { success: false, error: "userId is required and must be a string." },
                 { status: 400 }
             );
         }
@@ -169,6 +134,7 @@ export async function POST(request: NextRequest) {
                 data: {
                     userId,
                     title: message.trim().slice(0, 80),
+                    aiModel: selectedModel,
                 },
             });
             activeSessionId = newSession.id;
@@ -178,13 +144,14 @@ export async function POST(request: NextRequest) {
         await prisma.message.create({
             data: {
                 sessionId: activeSessionId,
-                role: "user",
+                role: "USER",
                 content: message.trim(),
             },
         });
 
         /* ---- Call Ollama ---- */
         const prompt = buildPrompt(message);
+        const startTime = Date.now();
 
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -226,6 +193,7 @@ export async function POST(request: NextRequest) {
         }
 
         const data = (await ollamaResponse.json()) as OllamaGenerateResponse;
+        const latencyMs = Date.now() - startTime;
 
         if (!data.response || data.response.trim().length === 0) {
             return NextResponse.json(
@@ -236,12 +204,39 @@ export async function POST(request: NextRequest) {
 
         const reply = data.response.trim();
 
-        /* ---- Store AI response ---- */
+        // Calculate token counts from Ollama response
+        const promptTokens = data.prompt_eval_count || 0;
+        const completionTokens = data.eval_count || 0;
+        const totalTokens = promptTokens + completionTokens;
+
+        // Estimate cost (local Ollama = $0, but track for future cloud models)
+        const costPerToken = 0.0;
+        const costUsd = totalTokens * costPerToken;
+
+        /* ---- Store AI response with telemetry ---- */
         await prisma.message.create({
             data: {
                 sessionId: activeSessionId,
-                role: "assistant",
+                role: "ASSISTANT",
                 content: reply,
+                tokenCount: totalTokens,
+                latencyMs,
+                costUsd,
+                aiModel: selectedModel,
+                metadata: JSON.stringify({
+                    promptTokens,
+                    completionTokens,
+                    totalDurationNs: data.total_duration,
+                }),
+            },
+        });
+
+        /* ---- Update session aggregates ---- */
+        await prisma.chatSession.update({
+            where: { id: activeSessionId },
+            data: {
+                totalTokens: { increment: totalTokens },
+                totalCost: { increment: costUsd },
             },
         });
 
@@ -250,6 +245,11 @@ export async function POST(request: NextRequest) {
             success: true,
             sessionId: activeSessionId,
             reply,
+            telemetry: {
+                tokenCount: totalTokens,
+                latencyMs,
+                model: selectedModel,
+            },
         });
     } catch (error: unknown) {
         console.error("[chat/route] Unexpected error:", error);

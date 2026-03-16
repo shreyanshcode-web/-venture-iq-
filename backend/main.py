@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import io
+import os
 import json
 import datetime
 from typing import Optional, List
+import requests
 
 import bcrypt
 import pandas as pd
@@ -630,5 +632,89 @@ def get_model_results(run_label: Optional[str] = None, db: Session = Depends(get
 @app.get("/health")
 def health():
     return {"status": "ok", "engine": scheduler.status}
+
+
+# ══════════════════════════════════════════════════════════
+#  IDEA VALIDATION (CHATBOT)
+# ══════════════════════════════════════════════════════════
+
+
+class IdeaSubmitRequest(BaseModel):
+    user_id: Optional[int] = None
+    content: str = Field(..., min_length=1)
+    model: str = "phi"  # Default to phi
+
+
+class IdeaResponse(BaseModel):
+    id: int
+    user_id: Optional[int]
+    content: str
+    response: Optional[str]
+    created_at: datetime.datetime
+
+    class Config:
+        from_attributes = True
+
+
+@app.post("/ideas", response_model=IdeaResponse, status_code=status.HTTP_201_CREATED)
+def submit_idea(body: IdeaSubmitRequest, db: Session = Depends(get_db)):
+    """Submit an idea for AI validation using Ollama."""
+    
+    # Validate model selection
+    valid_models = ["phi", "gemma", "tinyllama"]
+    selected_model = body.model.lower()
+    if selected_model not in valid_models:
+        # Fallback or error? Let's error to be explicit, or fallback to phi.
+        # Given the UI will control this, strictly enforcing is good practice.
+        if selected_model not in valid_models:
+             selected_model = "phi"
+
+    system_prompt = (
+        "You are a Tier-1 Venture Capital Analyst known for brutal honesty and deep market insight. "
+        "Your goal is to dissect startup ideas, identifying fatal flaws and massive opportunities."
+    )
+
+    user_prompt = (
+        f"Analyze the following startup idea: \"{body.content}\"\n\n"
+        "Provide a structured analysis with the following sections:\n"
+        "1. **Market Opportunity**: unique selling point, market size, and timing.\n"
+        "2. **Competitive Landscape**: who are the incumbents and what is the moat?\n"
+        "3. **Execution Risks**: technical, go-to-market, and regulatory, financial challenges.\n"
+        "4. **Verdict**: A definitive 'Invest' or 'Pass' with a one-sentence rationale.\n\n"
+        "Think step-by-step and be concise but insightful."
+    )
+
+    try:
+        # Call Ollama API
+        ollama_base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434")
+        response = requests.post(
+            f"{ollama_base_url}/api/generate",
+            json={
+                "model": selected_model,
+                "prompt": user_prompt,
+                "system": system_prompt,
+                "stream": False
+            },
+            timeout=600  # generous timeout for local inference
+        )
+        response.raise_for_status()
+        ai_response = response.json().get("response", "Analysis failed to generate.")
+    except Exception as e:
+        print(f"Ollama Error: {e}")
+        ai_response = (
+            "⚠️ AI Analysis Unavailable. Please ensure Ollama is running locally on port 11434 "
+            "and the selected model is pulled (e.g., `ollama pull phi`).\n\n"
+            f"Error details: {str(e)}"
+        )
+
+    idea = Idea(
+        user_id=body.user_id,
+        content=body.content,
+        response=ai_response
+    )
+    db.add(idea)
+    db.commit()
+    db.refresh(idea)
+    return idea
 
 

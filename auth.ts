@@ -1,13 +1,11 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { z } from "zod";
-import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { prisma } from "@/lib/prisma";
 import { authConfig } from "./auth.config";
 
 // Full auth config — extends the lightweight config with the actual
-// authorize function that uses Node.js-only modules (pg, bcrypt, drizzle).
+// authorize function that uses Node.js-only modules (prisma, bcrypt).
 // This file must NEVER be imported from middleware.ts.
 
 export const { auth, signIn, signOut, handlers } = NextAuth({
@@ -25,12 +23,16 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
 
                 if (parsedCredentials.success) {
                     const { email } = parsedCredentials.data;
-                    const result = await db
-                        .select()
-                        .from(users)
-                        .where(eq(users.email, email));
+                    const user = await prisma.user.findUnique({
+                        where: { email },
+                        select: {
+                            id: true,
+                            name: true,
+                            email: true,
+                            avatarUrl: true,
+                        },
+                    });
 
-                    const user = result[0];
                     if (!user) return null;
 
                     // TODO: In production, verify password hash here
@@ -39,7 +41,7 @@ export const { auth, signIn, signOut, handlers } = NextAuth({
                         id: user.id,
                         name: user.name,
                         email: user.email,
-                        image: user.image,
+                        image: user.avatarUrl,
                     };
                 }
 

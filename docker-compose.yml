@@ -1,0 +1,12 @@
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=mysql+pymysql://ventureuser:strongpassword@100.65.197.105:3306/website
+      - OLLAMA_BASE_URL=http://100.65.197.105:11434

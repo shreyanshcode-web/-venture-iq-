@@ -7,6 +7,7 @@ import { Analytics } from "@/components/landing/analytics"
 import { HowItWorks } from "@/components/landing/how-it-works"
 import { Enterprise } from "@/components/landing/enterprise"
 import { FinalCta } from "@/components/landing/final-cta"
+import { Contact } from "@/components/landing/contact"
 import { Footer } from "@/components/landing/footer"
 
 export default function LandingPage() {
@@ -22,6 +23,7 @@ export default function LandingPage() {
         <HowItWorks />
         <Enterprise />
         <FinalCta />
+        <Contact />
       </main>
       <Footer />
     </div>

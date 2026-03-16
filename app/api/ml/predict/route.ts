@@ -1,6 +1,7 @@
 export const runtime = "nodejs";
 
 import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
 
 const FASTAPI_URL = process.env.FASTAPI_URL || "http://100.65.197.105:8000";
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://100.65.197.105:11434";
@@ -12,6 +13,7 @@ const TIMEOUT_MS = 45_000;
 /* ------------------------------------------------------------------ */
 
 interface PredictRequestBody {
+    userId?: string;
     industry_growth_rate: number;
     competition_density: number;
     initial_capital: number;
@@ -32,7 +34,7 @@ interface PredictRequestBody {
 export async function POST(request: NextRequest) {
     try {
         const body = (await request.json()) as PredictRequestBody;
-        const { llm_model, ...features } = body;
+        const { userId, llm_model, ...features } = body;
 
         /* ---- Step 1: ML prediction via FastAPI ---- */
         let mlResult: { survival_probability: number; model_used: string; model_roc_auc: number };
@@ -106,6 +108,36 @@ Explain in 3-5 concise paragraphs WHY most startups with these metrics succeed o
             }
         } catch {
             // LLM failure is non-fatal — we still return the ML prediction
+        }
+
+        /* ---- Step 3: Save to PredictionHistory ---- */
+        if (userId) {
+            try {
+                await prisma.predictionHistory.create({
+                    data: {
+                        userId,
+                        inputFeatures: JSON.stringify(features),
+                        survivalProbability: mlResult.survival_probability,
+                        modelUsed: mlResult.model_used,
+                        aiExplanation: explanation !== "LLM explanation unavailable." ? explanation : null,
+                    },
+                });
+
+                // Audit log
+                await prisma.auditLog.create({
+                    data: {
+                        userId,
+                        action: "CREATE",
+                        entityType: "PredictionHistory",
+                        description: `ML prediction: ${mlResult.survival_probability}% survival`,
+                        ipAddress:
+                            request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown",
+                    },
+                });
+            } catch (dbErr) {
+                console.error("[ml/predict] Failed to persist prediction:", dbErr);
+                // Non-fatal — still return prediction
+            }
         }
 
         /* ---- Return combined result ---- */

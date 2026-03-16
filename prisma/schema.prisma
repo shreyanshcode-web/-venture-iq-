@@ -1,3 +1,8 @@
+// ============================================================================
+// VentureIQ — Production-Ready Enterprise SaaS Database Schema
+// Prisma + MySQL | Designed for scale, security, and long-term growth
+// ============================================================================
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,34 +12,1189 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id           Int           @id @default(autoincrement())
-  name         String
-  email        String        @unique
-  password     String
-  createdAt    DateTime      @default(now())
-  chatSessions ChatSession[]
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+/// User roles for RBAC authorization
+enum Role {
+  ADMIN
+  USER
+  ANALYST
 }
 
-model ChatSession {
+/// Role assigned to a chat message
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+/// Processing status for uploaded datasets
+enum DatasetStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+/// Lifecycle of a support ticket
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+/// Priority level of support tickets
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+/// Subscription lifecycle states
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  TRIALING
+  PAUSED
+}
+
+/// Payment processing status
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+/// Invoice lifecycle states
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PAID
+  OVERDUE
+  VOID
+}
+
+/// Outcome of a login attempt
+enum LoginAttemptStatus {
+  SUCCESS
+  FAILED
+  BLOCKED
+}
+
+/// Categorized user actions for audit trail
+enum AuditAction {
+  CREATE
+  READ
+  UPDATE
+  DELETE
+  LOGIN
+  LOGOUT
+  EXPORT
+  IMPORT
+  API_CALL
+}
+
+/// System resource categories for monitoring
+enum ResourceType {
+  CPU
+  MEMORY
+  DISK
+  NETWORK
+  GPU
+}
+
+/// Ollama inference server status
+enum OllamaStatus {
+  ONLINE
+  OFFLINE
+  DEGRADED
+  ERROR
+}
+
+/// Trained model lifecycle status
+enum ModelStatus {
+  TRAINING
+  COMPLETED
+  FAILED
+  ARCHIVED
+}
+
+/// ML experiment lifecycle status
+enum ExperimentStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+  CANCELED
+}
+
+// ============================================================================
+// AUTHENTICATION & USERS
+// ============================================================================
+
+/// Core user account — central entity linking all platform features
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  emailVerified DateTime?
+  password      String    @db.VarChar(255)
+  role          Role      @default(USER)
+  isActive      Boolean   @default(true)
+  avatarUrl     String?   @db.VarChar(512)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  profile                 UserProfile?
+  preferences             UserPreference?
+  sessions                Session[]
+  oauthAccounts           OAuthAccount[]
+  passwordResetTokens     PasswordResetToken[]
+  emailVerificationTokens EmailVerificationToken[]
+  apiKeys                 ApiKey[]
+  userFeatureFlags        UserFeatureFlag[]
+  chatSessions            ChatSession[]
+  datasets                Dataset[]
+  trainedModels           TrainedModel[]
+  mlExperimentLogs        MlExperimentLog[]
+  predictionHistories     PredictionHistory[]
+  subscription            UserSubscription?
+  paymentHistories        PaymentHistory[]
+  invoices                Invoice[]
+  contactMessages         ContactMessage[]
+  supportTickets          SupportTicket[]
+  ticketResponses         TicketResponse[]
+  loginAttempts           LoginAttempt[]
+  auditLogs               AuditLog[]
+  userActivities          UserActivity[]
+  sessionAnalytics        SessionAnalytics[]
+  dashboardUsageLogs      DashboardUsageLog[]
+  projects                Project[]
+  webhookEndpoints        WebhookEndpoint[]
+  dataStreams             DataStream[]
+
+
+
+  @@index([email])
+  @@index([role])
+  @@index([createdAt])
+}
+
+/// Active login sessions (JWT or server-side session tracking)
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique @db.VarChar(512)
+  ipAddress String?  @db.VarChar(45)
+  userAgent String?  @db.VarChar(512)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+  @@index([expiresAt])
+}
+
+/// Linked OAuth providers (Google, GitHub, etc.)
+model OAuthAccount {
+  id                String    @id @default(cuid())
+  userId            String
+  provider          String    @db.VarChar(50) // "google", "github", etc.
+  providerAccountId String    @db.VarChar(255)
+  accessToken       String?   @db.Text
+  refreshToken      String?   @db.Text
+  tokenExpiresAt    DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+/// One-time token for password reset flow
+model PasswordResetToken {
   id        String    @id @default(cuid())
-  userId    Int
-  title     String?
+  userId    String
+  token     String    @unique @db.VarChar(512)
+  expiresAt DateTime
+  usedAt    DateTime?
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
-  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  messages  Message[]
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+/// One-time token for email verification flow
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique @db.VarChar(512)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([token])
+}
+
+// ============================================================================
+// USER PROFILE & PREFERENCES
+// ============================================================================
+
+/// Extended profile information (one-to-one with User)
+model UserProfile {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  bio         String?  @db.Text
+  company     String?  @db.VarChar(255)
+  jobTitle    String?  @db.VarChar(255)
+  location    String?  @db.VarChar(255)
+  website     String?  @db.VarChar(512)
+  linkedinUrl String?  @db.VarChar(512)
+  twitterUrl  String?  @db.VarChar(512)
+  phone       String?  @db.VarChar(20)
+  timezone    String?  @db.VarChar(50)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// User-level application preferences (one-to-one with User)
+model UserPreference {
+  id                 String   @id @default(cuid())
+  userId             String   @unique
+  theme              String   @default("system") @db.VarChar(20) // "light", "dark", "system"
+  language           String   @default("en") @db.VarChar(10)
+  emailNotifications Boolean  @default(true)
+  pushNotifications  Boolean  @default(false)
+  dashboardLayout    String?  @db.Text // JSON layout config
+  defaultAiModel     String?  @db.VarChar(100)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// API keys for programmatic access
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  name       String    @db.VarChar(100)
+  keyHash    String    @unique @db.VarChar(512) // Store hashed, never plaintext
+  prefix     String    @db.VarChar(10) // First few chars for identification
+  scopes     String?   @db.Text // JSON array of permitted scopes
+  lastUsedAt DateTime?
+  expiresAt  DateTime?
+  isRevoked  Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([keyHash])
+}
+
+/// Global feature flags (toggleable platform capabilities)
+model FeatureFlag {
+  id             String   @id @default(cuid())
+  name           String   @unique @db.VarChar(100)
+  description    String?  @db.Text
+  isEnabled      Boolean  @default(false)
+  rolloutPercent Int      @default(0) // 0–100 for gradual rollout
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  userOverrides UserFeatureFlag[]
+}
+
+/// Per-user feature flag overrides
+model UserFeatureFlag {
+  id            String   @id @default(cuid())
+  userId        String
+  featureFlagId String
+  isEnabled     Boolean
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  featureFlag FeatureFlag @relation(fields: [featureFlagId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, featureFlagId])
+  @@index([userId])
+  @@index([featureFlagId])
+}
+
+// ============================================================================
+// CHAT SYSTEM
+// ============================================================================
+
+/// A conversation session between a user and the AI
+model ChatSession {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String?  @db.VarChar(255)
+  aiModel     String?  @db.VarChar(100) // Model used for this session (e.g. "llama3.2")
+  isArchived  Boolean  @default(false)
+  totalTokens Int      @default(0) // Running total of tokens consumed
+  totalCost   Decimal  @default(0) @db.Decimal(12, 6) // Running total cost in USD
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([userId])
+  @@index([createdAt])
+}
+
+/// Individual message in a chat session with AI performance telemetry
+model Message {
+  id         String      @id @default(cuid())
+  sessionId  String
+  role       MessageRole
+  content    String      @db.LongText
+  tokenCount Int? // Tokens consumed by this message
+  latencyMs  Int? // Response latency in milliseconds
+  costUsd    Decimal?    @db.Decimal(10, 6) // Cost for this specific message
+  aiModel    String?     @db.VarChar(100) // Model that generated this response
+  metadata   String?     @db.Text // JSON: temperature, top_p, etc.
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// AI MODEL TRACKING
+// ============================================================================
+
+/// Registry of all AI models available on the platform
+model AiModel {
+  id           String   @id @default(cuid())
+  name         String   @unique @db.VarChar(100) // e.g. "llama3.2", "gpt-4"
+  provider     String   @db.VarChar(100) // "ollama", "openai", "anthropic"
+  description  String?  @db.Text
+  isActive     Boolean  @default(true)
+  costPerToken Decimal? @db.Decimal(12, 8)
+  maxTokens    Int?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  versions        AiModelVersion[]
+  performanceLogs AiModelPerformanceLog[]
+  usageAnalytics  AiModelUsageAnalytics[]
+
+  @@index([provider])
+}
+
+/// Versioned snapshots of an AI model
+model AiModelVersion {
+  id             String   @id @default(cuid())
+  aiModelId      String
+  version        String   @db.VarChar(50) // e.g. "3.2.1"
+  releaseNotes   String?  @db.Text
+  parameterCount String?  @db.VarChar(50) // e.g. "70B"
+  quantization   String?  @db.VarChar(20) // e.g. "Q4_K_M"
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  aiModel AiModel @relation(fields: [aiModelId], references: [id], onDelete: Cascade)
+
+  @@unique([aiModelId, version])
+  @@index([aiModelId])
+}
+
+/// Performance benchmarks and quality logs per model
+model AiModelPerformanceLog {
+  id              String   @id @default(cuid())
+  aiModelId       String
+  testName        String   @db.VarChar(255)
+  avgLatencyMs    Int?
+  avgTokensPerSec Decimal? @db.Decimal(10, 2)
+  accuracyScore   Decimal? @db.Decimal(5, 4)
+  errorRate       Decimal? @db.Decimal(5, 4)
+  sampleCount     Int      @default(0)
+  metadata        String?  @db.Text // JSON: additional benchmarks
+  recordedAt      DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  aiModel AiModel @relation(fields: [aiModelId], references: [id], onDelete: Cascade)
+
+  @@index([aiModelId])
+  @@index([recordedAt])
+}
+
+/// Aggregated usage analytics per model (daily/hourly buckets)
+model AiModelUsageAnalytics {
+  id           String   @id @default(cuid())
+  aiModelId    String
+  periodStart  DateTime // Start of the aggregation window
+  periodEnd    DateTime // End of the aggregation window
+  requestCount Int      @default(0)
+  totalTokens  Int      @default(0)
+  totalCostUsd Decimal  @default(0) @db.Decimal(12, 6)
+  avgLatencyMs Int?
+  errorCount   Int      @default(0)
+  uniqueUsers  Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  aiModel AiModel @relation(fields: [aiModelId], references: [id], onDelete: Cascade)
+
+  @@index([aiModelId])
+  @@index([periodStart, periodEnd])
+}
+
+// ============================================================================
+// DATASET MANAGEMENT
+// ============================================================================
+
+/// Uploaded datasets for ML experiments
+model Dataset {
+  id             String        @id @default(cuid())
+  userId         String
+  name           String        @db.VarChar(255)
+  description    String?       @db.Text
+  filePath       String        @db.VarChar(1024) // S3 URI or local path
+  fileName       String        @db.VarChar(255)
+  fileType       String        @db.VarChar(50) // "csv", "parquet", "json"
+  fileSizeBytes  BigInt
+  rowCount       Int?
+  columnCount    Int?
+  status         DatasetStatus @default(PENDING)
+  errorMessage   String?       @db.Text
+  checksumSha256 String?       @db.VarChar(64)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  user             User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  metadata         DatasetMetadata[]
+  mlExperimentLogs MlExperimentLog[]
+  trainedModels    TrainedModel[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+/// Column-level metadata for a dataset (one row per column)
+model DatasetMetadata {
+  id           String   @id @default(cuid())
+  datasetId    String
+  columnName   String   @db.VarChar(255)
+  dataType     String   @db.VarChar(50) // "int", "float", "string", "date", etc.
+  nullCount    Int      @default(0)
+  uniqueCount  Int      @default(0)
+  meanValue    Decimal? @db.Decimal(18, 6)
+  minValue     String?  @db.VarChar(255)
+  maxValue     String?  @db.VarChar(255)
+  sampleValues String?  @db.Text // JSON array of sample values
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  dataset Dataset @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+
+  @@unique([datasetId, columnName])
+  @@index([datasetId])
+}
+
+/// Log of ML experiments run against datasets
+model MlExperimentLog {
+  id              String           @id @default(cuid())
+  userId          String
+  datasetId       String
+  experimentName  String           @db.VarChar(255)
+  algorithm       String           @db.VarChar(100) // "random_forest", "xgboost", etc.
+  hyperparameters String?          @db.Text // JSON
+  status          ExperimentStatus @default(RUNNING)
+  startedAt       DateTime         @default(now())
+  completedAt     DateTime?
+  durationMs      Int?
+  errorMessage    String?          @db.Text
+  notes           String?          @db.Text
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dataset       Dataset        @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  trainedModels TrainedModel[]
+
+  @@index([userId])
+  @@index([datasetId])
+  @@index([status])
+}
+
+// ============================================================================
+// ML PIPELINE
+// ============================================================================
+
+/// A trained ML model artifact
+model TrainedModel {
+  id                 String      @id @default(cuid())
+  userId             String
+  datasetId          String
+  experimentId       String?
+  name               String      @db.VarChar(255)
+  algorithm          String      @db.VarChar(100)
+  framework          String?     @db.VarChar(50) // "scikit-learn", "pytorch", "tensorflow"
+  modelFilePath      String?     @db.VarChar(1024) // Path to serialized model
+  status             ModelStatus @default(TRAINING)
+  trainingDurationMs Int?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  user                User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dataset             Dataset              @relation(fields: [datasetId], references: [id], onDelete: Cascade)
+  experiment          MlExperimentLog?     @relation(fields: [experimentId], references: [id], onDelete: SetNull)
+  metrics             TrainedModelMetric[]
+  comparisons         ModelComparison[]
+  predictionHistories PredictionHistory[]
+  featureImportances  FeatureImportance[]
+  driftMetrics        DriftMetric[]
+
+  @@index([userId])
+
+  @@index([datasetId])
+  @@index([experimentId])
+  @@index([status])
+}
+
+/// Evaluation metrics for a trained model (accuracy, F1, ROC-AUC, etc.)
+model TrainedModelMetric {
+  id             String   @id @default(cuid())
+  trainedModelId String
+  metricName     String   @db.VarChar(100) // "accuracy", "f1_score", "roc_auc", "mse"
+  metricValue    Decimal  @db.Decimal(10, 6)
+  split          String?  @db.VarChar(20) // "train", "validation", "test"
+  epoch          Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  trainedModel TrainedModel @relation(fields: [trainedModelId], references: [id], onDelete: Cascade)
+
+  @@index([trainedModelId])
+  @@index([metricName])
+}
+
+/// Side-by-side model comparison records
+model ModelComparison {
+  id              String   @id @default(cuid())
+  trainedModelId  String
+  comparedModelId String // Not a FK — compared model may be deleted
+  metricName      String   @db.VarChar(100)
+  modelAValue     Decimal  @db.Decimal(10, 6)
+  modelBValue     Decimal  @db.Decimal(10, 6)
+  winner          String?  @db.VarChar(10) // "A", "B", "TIE"
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  trainedModel TrainedModel @relation(fields: [trainedModelId], references: [id], onDelete: Cascade)
+
+  @@index([trainedModelId])
+}
+
+/// Log of predictions made by a trained model
+model PredictionHistory {
+  id              String   @id @default(cuid())
+  userId          String
+  trainedModelId  String
+  inputData       String   @db.LongText // JSON input features
+  outputData      String   @db.LongText // JSON prediction result
+  confidenceScore Decimal? @db.Decimal(5, 4)
+  latencyMs       Int?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trainedModel TrainedModel @relation(fields: [trainedModelId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([trainedModelId])
+  @@index([createdAt])
+}
+
+/// Feature importance scores for a trained model
+model FeatureImportance {
+  id             String   @id @default(cuid())
+  trainedModelId String
+  featureName    String   @db.VarChar(255)
+  importance     Decimal  @db.Decimal(10, 6)
+  rank           Int
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  trainedModel TrainedModel @relation(fields: [trainedModelId], references: [id], onDelete: Cascade)
+
+  @@unique([trainedModelId, featureName])
+  @@index([trainedModelId])
+}
+
+// ============================================================================
+// SYSTEM MONITORING
+// ============================================================================
+
+/// System resource utilization snapshots (CPU, memory, disk, GPU)
+model SystemResourceLog {
+  id           String       @id @default(cuid())
+  resourceType ResourceType
+  usagePercent Decimal      @db.Decimal(5, 2)
+  totalAmount  BigInt? // Total capacity in bytes/MHz
+  usedAmount   BigInt? // Used amount in bytes/MHz
+  hostname     String?      @db.VarChar(255)
+  recordedAt   DateTime     @default(now())
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([resourceType])
+  @@index([recordedAt])
+}
+
+/// Ollama inference server health checks
+model OllamaStatusLog {
+  id             String       @id @default(cuid())
+  status         OllamaStatus
+  endpoint       String       @db.VarChar(512)
+  responseTimeMs Int?
+  loadedModels   String?      @db.Text // JSON array of loaded models
+  gpuUtilization Decimal?     @db.Decimal(5, 2)
+  errorMessage   String?      @db.Text
+  recordedAt     DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([status])
+  @@index([recordedAt])
+}
+
+/// API endpoint response time and status logging
+model ApiResponseLog {
+  id             String   @id @default(cuid())
+  method         String   @db.VarChar(10) // "GET", "POST", etc.
+  path           String   @db.VarChar(512)
+  statusCode     Int
+  responseTimeMs Int
+  requestBody    String?  @db.Text
+  responseBody   String?  @db.Text
+  ipAddress      String?  @db.VarChar(45)
+  userId         String?  @db.VarChar(255) // Not FK — may be unauthenticated
+  userAgent      String?  @db.VarChar(512)
+  errorMessage   String?  @db.Text
+  recordedAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([path])
+  @@index([statusCode])
+  @@index([recordedAt])
+}
+
+// ============================================================================
+// BILLING (future-ready)
+// ============================================================================
+
+/// Available subscription plans (Free, Pro, Enterprise, etc.)
+model SubscriptionPlan {
+  id              String   @id @default(cuid())
+  name            String   @unique @db.VarChar(100)
+  description     String?  @db.Text
+  priceMonthly    Decimal  @db.Decimal(10, 2)
+  priceYearly     Decimal? @db.Decimal(10, 2)
+  currency        String   @default("USD") @db.VarChar(3)
+  maxChatSessions Int? // null = unlimited
+  maxDatasets     Int?
+  maxApiCalls     Int?
+  maxStorageBytes BigInt?
+  features        String?  @db.Text // JSON list of included features
+  isActive        Boolean  @default(true)
+  sortOrder       Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  subscriptions UserSubscription[]
+}
+
+/// A user's active or historical subscription
+model UserSubscription {
+  id                 String             @id @default(cuid())
+  userId             String             @unique
+  planId             String
+  status             SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  canceledAt         DateTime?
+  trialEndsAt        DateTime?
+  externalId         String?            @db.VarChar(255) // Stripe subscription ID
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  user User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan SubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@index([planId])
+  @@index([status])
+}
+
+/// Record of each payment transaction
+model PaymentHistory {
+  id            String        @id @default(cuid())
+  userId        String
+  amountCents   Int // Store in smallest unit
+  currency      String        @default("USD") @db.VarChar(3)
+  status        PaymentStatus @default(PENDING)
+  paymentMethod String?       @db.VarChar(50) // "card", "paypal"
+  externalId    String?       @db.VarChar(255) // Stripe charge ID
+  description   String?       @db.VarChar(255)
+  failureReason String?       @db.Text
+  paidAt        DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+/// Usage-based billing records (API calls, tokens, storage, etc.)
+model UsageBillingRecord {
+  id           String   @id @default(cuid())
+  userId       String   @db.VarChar(255) // Not FK — flexibility for external
+  resourceType String   @db.VarChar(100) // "api_call", "token", "storage_gb"
+  quantity     Decimal  @db.Decimal(18, 6)
+  unitPrice    Decimal  @db.Decimal(12, 8)
+  totalPrice   Decimal  @db.Decimal(12, 6)
+  periodStart  DateTime
+  periodEnd    DateTime
+  invoiceId    String?  @db.VarChar(255)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([userId])
+  @@index([periodStart, periodEnd])
+}
+
+/// Invoice records issued to users
+model Invoice {
+  id            String        @id @default(cuid())
+  userId        String
+  invoiceNumber String        @unique @db.VarChar(50)
+  status        InvoiceStatus @default(DRAFT)
+  subtotalCents Int
+  taxCents      Int           @default(0)
+  totalCents    Int
+  currency      String        @default("USD") @db.VarChar(3)
+  dueDate       DateTime
+  paidAt        DateTime?
+  externalId    String?       @db.VarChar(255) // Stripe invoice ID
+  pdfUrl        String?       @db.VarChar(1024)
+  notes         String?       @db.Text
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([dueDate])
+}
+
+// ============================================================================
+// CONTACT & SUPPORT
+// ============================================================================
+
+/// Contact form submissions (public or authenticated)
+model ContactMessage {
+  id        String   @id @default(cuid())
+  userId    String? // null if submitted anonymously
+  name      String   @db.VarChar(255)
+  email     String   @db.VarChar(255)
+  subject   String   @db.VarChar(255)
+  message   String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+}
+
+/// Support tickets raised by users
+model SupportTicket {
+  id          String         @id @default(cuid())
+  userId      String
+  subject     String         @db.VarChar(255)
+  description String         @db.Text
+  status      TicketStatus   @default(OPEN)
+  priority    TicketPriority @default(MEDIUM)
+  assignedTo  String?        @db.VarChar(255) // Admin user ID or name
+  resolvedAt  DateTime?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  responses TicketResponse[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([priority])
+  @@index([createdAt])
+}
+
+/// Responses/replies on a support ticket
+model TicketResponse {
+  id         String   @id @default(cuid())
+  ticketId   String
+  userId     String
+  content    String   @db.Text
+  isInternal Boolean  @default(false) // Internal notes not visible to user
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  user   User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@index([userId])
+}
+
+// ============================================================================
+// SECURITY
+// ============================================================================
+
+/// Every login attempt — successful, failed, or blocked
+model LoginAttempt {
+  id            String             @id @default(cuid())
+  userId        String? // null if user not found
+  email         String             @db.VarChar(255)
+  status        LoginAttemptStatus
+  ipAddress     String             @db.VarChar(45)
+  userAgent     String?            @db.VarChar(512)
+  failureReason String?            @db.VarChar(255) // "invalid_password", "account_locked"
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([email])
+  @@index([ipAddress])
+  @@index([createdAt])
+}
+
+/// Rate limiting event log (429 responses)
+model RateLimitLog {
+  id           String   @id @default(cuid())
+  ipAddress    String   @db.VarChar(45)
+  endpoint     String   @db.VarChar(512)
+  userId       String?  @db.VarChar(255) // Not FK — may be unauthenticated
+  limitType    String   @db.VarChar(50) // "ip", "user", "api_key"
+  limitValue   Int // Configured limit
+  requestCount Int // Actual count that triggered the limit
+  windowMs     Int // Time window in ms
+  recordedAt   DateTime @default(now())
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@index([ipAddress])
+  @@index([endpoint])
+  @@index([recordedAt])
+}
+
+/// Comprehensive audit trail of all user actions
+model AuditLog {
+  id          String      @id @default(cuid())
+  userId      String
+  action      AuditAction
+  entityType  String      @db.VarChar(100) // "User", "Dataset", "ChatSession", etc.
+  entityId    String?     @db.VarChar(255)
+  description String?     @db.Text
+  oldValue    String?     @db.LongText // JSON snapshot before change
+  newValue    String?     @db.LongText // JSON snapshot after change
+  ipAddress   String?     @db.VarChar(45)
+  userAgent   String?     @db.VarChar(512)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([action])
+  @@index([entityType])
+  @@index([createdAt])
+}
+
+// ============================================================================
+// ANALYTICS
+// ============================================================================
+
+/// Granular user activity events (clickstream, feature usage)
+model UserActivity {
+  id        String   @id @default(cuid())
+  userId    String
+  eventType String   @db.VarChar(100) // "page_view", "button_click", "feature_use"
+  eventName String   @db.VarChar(255) // "clicked_run_experiment", "viewed_dashboard"
+  pagePath  String?  @db.VarChar(512)
+  metadata  String?  @db.Text // JSON: additional event properties
+  ipAddress String?  @db.VarChar(45)
+  userAgent String?  @db.VarChar(512)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([eventType])
+  @@index([createdAt])
+}
+
+/// Per-login session duration analytics
+model SessionAnalytics {
+  id            String    @id @default(cuid())
+  userId        String
+  sessionStart  DateTime
+  sessionEnd    DateTime?
+  durationMs    Int?
+  pageViewCount Int       @default(0)
+  actionsCount  Int       @default(0)
+  entryPage     String?   @db.VarChar(512)
+  exitPage      String?   @db.VarChar(512)
+  deviceType    String?   @db.VarChar(50) // "desktop", "mobile", "tablet"
+  browser       String?   @db.VarChar(100)
+  os            String?   @db.VarChar(100)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([sessionStart])
+}
+
+/// Aggregated feature usage metrics (daily/weekly buckets)
+model FeatureUsageMetric {
+  id            String   @id @default(cuid())
+  featureName   String   @db.VarChar(255) // "chat", "dataset_upload", "ml_pipeline"
+  periodStart   DateTime
+  periodEnd     DateTime
+  usageCount    Int      @default(0)
+  uniqueUsers   Int      @default(0)
+  avgDurationMs Int?
+  metadata      String?  @db.Text // JSON: breakdown by role, plan, etc.
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([featureName])
+  @@index([periodStart, periodEnd])
+}
+
+/// Dashboard view/interaction logs
+model DashboardUsageLog {
+  id            String   @id @default(cuid())
+  userId        String
+  dashboardName String   @db.VarChar(255)
+  widgetName    String?  @db.VarChar(255)
+  action        String   @db.VarChar(50) // "view", "filter", "export", "refresh"
+  durationMs    Int?
+  metadata      String?  @db.Text // JSON: filters applied, export format, etc.
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([dashboardName])
+  @@index([createdAt])
+}
+// ============================================================================
+// DASHBOARD & SIMULATIONS (Migrated from Drizzle)
+// ============================================================================
+
+model Project {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  riskAssessments RiskAssessment[]
+  simulations     Simulation[]
 
   @@index([userId])
 }
 
-model Message {
-  id        String      @id @default(cuid())
-  sessionId String
-  role      String      // "user" or "assistant"
-  content   String      @db.Text
-  createdAt DateTime    @default(now())
-  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+model RiskAssessment {
+  id              String   @id @default(cuid())
+  projectId       String
+  marketRisk      Int      @default(0)
+  fundingRisk     Int      @default(0)
+  teamRisk        Int      @default(0)
+  productRisk     Int      @default(0)
+  regulatoryRisk  Int      @default(0)
+  competitionRisk Int      @default(0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  @@index([sessionId])
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
 }
+
+model Simulation {
+  id             String   @id @default(cuid())
+  projectId      String
+  scenarioType   String   @db.VarChar(50) // "conservative", "expected", "aggressive"
+  simulationData Json     // Array of { year, p10, median, p90 }
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+// ============================================================================
+// REAL-TIME INGESTION & EVENTS
+// ============================================================================
+
+/// Webhook endpoints for external data ingestion
+model WebhookEndpoint {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String   @db.VarChar(100)
+  urlPath     String   @unique @db.VarChar(100) // /api/ingest/webhook/{urlPath}
+  secret      String?  @db.VarChar(255) // For signature verification
+  isActive    Boolean  @default(true)
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user   User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events IngestionEvent[]
+
+  @@index([userId])
+  @@index([urlPath])
+}
+
+/// Immutable high-volume event log ("Kafka-style")
+model IngestionEvent {
+  id                String   @id @default(cuid())
+  webhookEndpointId String?
+  eventType         String   @db.VarChar(100) // "order.created", "sensor.reading"
+  payload           Json     // The raw data
+  sourceIp          String?  @db.VarChar(45)
+  processed         Boolean  @default(false)
+  processedAt       DateTime?
+  errorMessage      String?  @db.Text
+  createdAt         DateTime @default(now())
+
+  webhookEndpoint WebhookEndpoint? @relation(fields: [webhookEndpointId], references: [id], onDelete: SetNull)
+
+  @@index([eventType])
+  @@index([createdAt])
+  @@index([processed])
+}
+
+/// Real-time data streams
+model DataStream {
+  id          String   @id @default(cuid())
+  userId      String
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  apiKeyId    String?  // If stream is auth'd via API key
+  isActive    Boolean  @default(true)
+  lastActiveAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ============================================================================
+// FEATURE STORE & MLOPS
+// ============================================================================
+
+model FeatureSet {
+  id          String   @id @default(cuid())
+  name        String   @unique @db.VarChar(100)
+  description String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  features    FeatureDefinition[]
+}
+
+model FeatureDefinition {
+  id           String   @id @default(cuid())
+  featureSetId String
+  name         String   @db.VarChar(100)
+  dataType     String   @db.VarChar(50) // "float", "int", "string", "boolean"
+  description  String?  @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  featureSet FeatureSet @relation(fields: [featureSetId], references: [id], onDelete: Cascade)
+  values     FeatureValue[]
+
+  @@unique([featureSetId, name])
+  @@index([featureSetId])
+}
+
+model FeatureValue {
+  id                  String   @id @default(cuid())
+  featureDefinitionId String
+  entityId            String   @db.VarChar(255) // user_id, session_id, or custom entity
+  value               String   @db.Text // serialized value
+  timestamp           DateTime @default(now())
+  
+  featureDefinition FeatureDefinition @relation(fields: [featureDefinitionId], references: [id], onDelete: Cascade)
+
+  @@index([featureDefinitionId])
+  @@index([entityId])
+  @@index([timestamp])
+}
+
+model DriftMetric {
+  id          String   @id @default(cuid())
+  modelId     String?
+  featureName String   @db.VarChar(100)
+  driftScore  Float    // KL divergence, PSI, etc.
+  metricType  String   @db.VarChar(50) // "kl_divergence", "psi"
+  detectedAt  DateTime @default(now())
+  
+  trainedModel TrainedModel? @relation(fields: [modelId], references: [id], onDelete: SetNull)
+
+  @@index([modelId])
+  @@index([detectedAt])
+}
+

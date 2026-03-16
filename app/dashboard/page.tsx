@@ -5,9 +5,11 @@ import { CapitalRunway } from "@/components/capital-runway"
 import { MonteCarloSimulation } from "@/components/monte-carlo-simulation"
 import { AiAnalysis } from "@/components/ai-analysis"
 import { auth } from "@/auth"
-import { db } from "@/lib/db"
-import { projects, riskAssessments, simulations } from "@/lib/db/schema"
-import { eq } from "drizzle-orm"
+import { prisma } from "@/lib/prisma"
+import Link from "next/link"
+import { ArrowLeft } from "lucide-react"
+import { cn } from "@/lib/utils"
+import { buttonVariants } from "@/components/ui/button"
 
 export default async function DashboardPage() {
   const session = await auth();
@@ -18,39 +20,37 @@ export default async function DashboardPage() {
   let simulationData: Record<string, { year: string; p10: number; median: number; p90: number }[]> | undefined = undefined;
 
   if (session?.user?.id) {
-    const userProjects = await db
-      .select()
-      .from(projects)
-      .where(eq(projects.userId, session.user.id))
-      .limit(1);
+    const userProjects = await prisma.project.findMany({
+      where: { userId: session.user.id },
+      take: 1,
+      orderBy: { createdAt: "desc" },
+      include: {
+        riskAssessments: { take: 1, orderBy: { createdAt: "desc" } },
+        simulations: true,
+      },
+    });
 
     if (userProjects.length > 0) {
       project = userProjects[0];
 
-      // Fetch Risk Assessments
-      const risks = await db
-        .select()
-        .from(riskAssessments)
-        .where(eq(riskAssessments.projectId, project.id))
-        .limit(1);
+      // Risk Assessments
+      if (project.riskAssessments.length > 0) {
+        riskData = project.riskAssessments[0];
+      }
 
-      if (risks.length > 0) riskData = risks[0];
-
-      // Fetch Simulations
-      const sims = await db
-        .select()
-        .from(simulations)
-        .where(eq(simulations.projectId, project.id));
-
-      if (sims.length > 0) {
-        simulationData = sims.reduce(
+      // Simulations
+      if (project.simulations.length > 0) {
+        simulationData = project.simulations.reduce(
           (acc, curr) => {
-            acc[curr.scenarioType] = curr.simulationData as {
+            // Prisma JSON type needs casting for specific structure
+            const data = curr.simulationData as unknown as {
               year: string;
               p10: number;
               median: number;
               p90: number;
             }[];
+
+            acc[curr.scenarioType] = data;
             return acc;
           },
           {} as Record<string, { year: string; p10: number; median: number; p90: number }[]>
@@ -63,13 +63,19 @@ export default async function DashboardPage() {
     <div className="min-h-screen bg-background">
       <TopNav />
       <main className="mx-auto max-w-7xl px-6 py-8">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold tracking-tight text-foreground">
-            {project ? project.name : "Dashboard"}
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Overview of your venture analysis and risk assessment
-          </p>
+        <div className="mb-8 flex items-center justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground">
+              {project ? project.name : "Dashboard"}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Overview of your venture analysis and risk assessment
+            </p>
+          </div>
+          <Link href="/" className={cn(buttonVariants({ variant: "outline" }), "gap-2")}>
+            <ArrowLeft className="h-4 w-4" />
+            Back to Home
+          </Link>
         </div>
         <div className="flex flex-col gap-6">
           <SuccessProbability />

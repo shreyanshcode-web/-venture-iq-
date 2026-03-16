@@ -46,14 +46,16 @@ export function TopNav() {
             })}
           </nav>
         </div>
-        <div
-          className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"
-          aria-label="User profile"
-          role="button"
-          tabIndex={0}
-        >
-          JD
-        </div>
+        <Link href="/settings">
+          <div
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-transform hover:scale-105"
+            aria-label="User profile"
+            role="button"
+            tabIndex={0}
+          >
+            JD
+          </div>
+        </Link>
       </div>
     </header>
   )

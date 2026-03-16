@@ -202,3 +202,82 @@ class Idea(Base):
 
     user = relationship("User")
 
+
+# ── Trained Model (matches Prisma TrainedModel) ────────
+class TrainedModel(Base):
+    __tablename__ = "TrainedModel"
+
+    id = Column(String(30), primary_key=True)
+    name = Column(String(191), nullable=False)
+    algorithm = Column(String(191), nullable=False)
+    version = Column(String(191), nullable=True)
+    description = Column(Text, nullable=True)
+    datasetId = Column(String(30), nullable=True, index=True)
+    experimentId = Column(String(30), nullable=True, index=True)
+    filePath = Column(String(512), nullable=True)
+    rocAuc = Column(Float, nullable=True)
+    accuracy = Column(Float, nullable=True)
+    isBest = Column(Boolean, nullable=False, default=False)
+    trainedAt = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+    createdAt = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+    updatedAt = Column(DateTime, default=datetime.datetime.utcnow, onupdate=datetime.datetime.utcnow, nullable=False)
+
+    metrics = relationship("TrainedModelMetric", back_populates="model", cascade="all, delete-orphan")
+    feature_importances = relationship("FeatureImportance", back_populates="model", cascade="all, delete-orphan")
+
+
+# ── Trained Model Metric (matches Prisma TrainedModelMetric) ─
+class TrainedModelMetric(Base):
+    __tablename__ = "TrainedModelMetric"
+
+    id = Column(String(30), primary_key=True)
+    modelId = Column(String(30), ForeignKey("TrainedModel.id", ondelete="CASCADE"), nullable=False, index=True)
+    metricName = Column(String(191), nullable=False)
+    metricValue = Column(Float, nullable=False)
+    createdAt = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+    model = relationship("TrainedModel", back_populates="metrics")
+
+
+# ── Feature Importance (matches Prisma FeatureImportance) ─
+class FeatureImportance(Base):
+    __tablename__ = "FeatureImportance"
+
+    id = Column(String(30), primary_key=True)
+    modelId = Column(String(30), ForeignKey("TrainedModel.id", ondelete="CASCADE"), nullable=False, index=True)
+    featureName = Column(String(191), nullable=False)
+    importance = Column(Float, nullable=False)
+    createdAt = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+    model = relationship("TrainedModel", back_populates="feature_importances")
+
+
+# ── ML Experiment Log (matches Prisma MlExperimentLog) ──
+class MlExperimentLog(Base):
+    __tablename__ = "MlExperimentLog"
+
+    id = Column(String(30), primary_key=True)
+    userId = Column(String(30), nullable=True, index=True)
+    datasetId = Column(String(30), nullable=True, index=True)
+    experimentName = Column(String(191), nullable=False)
+    description = Column(Text, nullable=True)
+    parameters = Column(Text, nullable=True)
+    resultSummary = Column(Text, nullable=True)
+    status = Column(String(191), nullable=False, default="RUNNING")
+    startedAt = Column(DateTime, default=datetime.datetime.utcnow, nullable=True)
+    completedAt = Column(DateTime, nullable=True)
+    createdAt = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)
+
+
+# ── Prediction History (matches Prisma PredictionHistory) ─
+class PredictionHistory(Base):
+    __tablename__ = "PredictionHistory"
+
+    id = Column(String(30), primary_key=True)
+    userId = Column(String(30), nullable=True, index=True)
+    modelId = Column(String(30), nullable=True, index=True)
+    inputFeatures = Column(Text, nullable=False)
+    survivalProbability = Column(Float, nullable=False)
+    modelUsed = Column(String(191), nullable=True)
+    aiExplanation = Column(Text, nullable=True)
+    createdAt = Column(DateTime, default=datetime.datetime.utcnow, nullable=False)

@@ -10,7 +10,7 @@ const audiences = [
 export function Enterprise() {
   return (
     <section id="enterprise" className="py-20 md:py-28">
-      <div className="mx-auto max-w-6xl px-6">
+      <div className="mx-auto max-w-[1280px] px-6 md:px-8 lg:px-12">
         <Card className="mx-auto max-w-2xl border-border shadow-none">
           <CardHeader>
             <CardTitle className="text-balance text-xl font-bold tracking-tight md:text-2xl">

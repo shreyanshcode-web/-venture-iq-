@@ -44,41 +44,43 @@ export default function SignupPage() {
     }
 
     return (
-        <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-[#0a0e1a]">
+        <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background">
             {/* 3D particle background */}
-            <FloatingParticles count={400} />
+            <div className="absolute inset-0 opacity-20">
+                <FloatingParticles count={400} />
+            </div>
 
             {/* Gradient overlays */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-[#0a0e1a]/50 to-[#0a0e1a]" />
-            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[600px] w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-indigo-600/10 blur-[120px]" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent via-background/50 to-background" />
+            <div className="pointer-events-none absolute left-1/2 top-1/2 h-[600px] w-[600px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/5 blur-[120px]" />
 
             <div className="relative z-10 w-full max-w-md px-6">
                 {/* Logo & heading */}
                 <div className="mb-8 text-center">
                     <Link href="/" className="inline-block">
-                        <span className="text-2xl font-bold tracking-tight text-white">
-                            Venture<span className="text-indigo-400">IQ</span>
+                        <span className="text-2xl font-bold tracking-tight text-foreground">
+                            Venture<span className="text-primary">IQ</span>
                         </span>
                     </Link>
-                    <h1 className="mt-4 text-3xl font-bold tracking-tight text-white">
+                    <h1 className="mt-4 text-3xl font-bold tracking-tight text-foreground">
                         Create your account
                     </h1>
-                    <p className="mt-2 text-sm text-slate-400">
+                    <p className="mt-2 text-sm text-muted-foreground">
                         Start analyzing your venture with probabilistic intelligence
                     </p>
                 </div>
 
                 {/* Form card */}
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-8 shadow-2xl shadow-indigo-900/20 backdrop-blur-xl">
+                <div className="rounded-2xl border border-border bg-card/50 p-8 shadow-xl backdrop-blur-xl">
                     <form className="space-y-5" onSubmit={handleSubmit}>
                         {error && (
-                            <div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 text-sm text-red-300">
+                            <div className="rounded-lg bg-destructive/10 border border-destructive/20 p-3 text-sm text-destructive">
                                 {error}
                             </div>
                         )}
 
                         <div className="space-y-2">
-                            <label htmlFor="name" className="block text-sm font-medium text-slate-300">
+                            <label htmlFor="name" className="block text-sm font-medium text-foreground">
                                 Full Name
                             </label>
                             <input
@@ -86,13 +88,13 @@ export default function SignupPage() {
                                 name="name"
                                 type="text"
                                 required
-                                className="block w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-colors"
+                                className="block w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-colors"
                                 placeholder="Jane Doe"
                             />
                         </div>
 
                         <div className="space-y-2">
-                            <label htmlFor="email" className="block text-sm font-medium text-slate-300">
+                            <label htmlFor="email" className="block text-sm font-medium text-foreground">
                                 Email
                             </label>
                             <input
@@ -100,13 +102,13 @@ export default function SignupPage() {
                                 name="email"
                                 type="email"
                                 required
-                                className="block w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-colors"
+                                className="block w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-colors"
                                 placeholder="you@company.com"
                             />
                         </div>
 
                         <div className="space-y-2">
-                            <label htmlFor="password" className="block text-sm font-medium text-slate-300">
+                            <label htmlFor="password" className="block text-sm font-medium text-foreground">
                                 Password
                             </label>
                             <input
@@ -115,35 +117,34 @@ export default function SignupPage() {
                                 type="password"
                                 required
                                 minLength={6}
-                                className="block w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 transition-colors"
+                                className="block w-full rounded-xl border border-border bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary transition-colors"
                                 placeholder="••••••••"
                             />
-                            <p className="text-xs text-slate-500">Must be at least 6 characters</p>
+                            <p className="text-xs text-muted-foreground">Must be at least 6 characters</p>
                         </div>
 
                         <button
                             type="submit"
                             disabled={loading}
-                            className="group relative w-full overflow-hidden rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white transition-all hover:bg-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-[#0a0e1a] disabled:opacity-50"
+                            className="group relative w-full overflow-hidden rounded-xl bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground transition-all hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50"
                         >
                             <span className="relative z-10">
                                 {loading ? "Creating account..." : "Create account"}
                             </span>
-                            <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform group-hover:translate-x-full duration-700" />
                         </button>
                     </form>
 
                     <div className="mt-6 text-center">
-                        <p className="text-sm text-slate-400">
+                        <p className="text-sm text-muted-foreground">
                             Already have an account?{" "}
-                            <Link href="/login" className="font-medium text-indigo-400 hover:text-indigo-300 transition-colors">
+                            <Link href="/login" className="font-medium text-primary hover:text-primary/80 transition-colors">
                                 Sign in
                             </Link>
                         </p>
                     </div>
                 </div>
 
-                <p className="mt-6 text-center text-xs text-slate-500">
+                <p className="mt-6 text-center text-xs text-muted-foreground">
                     Built for founders, incubators, and early-stage investors.
                 </p>
             </div>
