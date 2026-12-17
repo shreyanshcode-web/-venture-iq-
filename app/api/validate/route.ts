@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
+import { getServerBackendUrl } from "@/lib/backend-url";
 
 export async function POST(req: Request) {
     try {
         const body = await req.json();
 
         // Forward request to Python backend
-        const backendUrl = process.env.BACKEND_URL || "http://127.0.0.1:8000";
+        const backendUrl = getServerBackendUrl();
         const res = await fetch(`${backendUrl}/ideas`, {
             method: "POST",
             headers: {

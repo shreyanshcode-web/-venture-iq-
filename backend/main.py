@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import os
 import json
+import logging
 import datetime
 from typing import Optional, List
 import requests
@@ -20,6 +21,8 @@ from analysis_engine import AnalysisEngine
 from sync_scheduler import scheduler, test_connection as test_db_connection
 
 # ── App ─────────────────────────────────────────────────
+logger = logging.getLogger("ventureiq.api")
+
 app = FastAPI(
     title="VentureIQ API",
     version="1.0.0",
@@ -27,9 +30,25 @@ app = FastAPI(
     redoc_url="/redoc",
 )
 
+def _build_allowed_origins() -> list[str]:
+    origins = [
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+    for env_key in ("FRONTEND_URL", "ALLOWED_ORIGINS"):
+        raw = os.getenv(env_key, "")
+        for origin in raw.split(","):
+            cleaned = origin.strip().rstrip("/")
+            if cleaned and cleaned not in origins:
+                origins.append(cleaned)
+    return origins
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_build_allowed_origins(),
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -39,7 +58,10 @@ app.add_middleware(
 # ── Lifecycle ───────────────────────────────────────────
 @app.on_event("startup")
 async def on_startup():
-    Base.metadata.create_all(bind=engine)
+    try:
+        Base.metadata.create_all(bind=engine)
+    except Exception as exc:
+        logger.warning("Database initialization skipped/failed on startup: %s", exc)
 
 
 # ── Schemas ─────────────────────────────────────────────
@@ -630,8 +652,9 @@ def get_model_results(run_label: Optional[str] = None, db: Session = Depends(get
 
 # ── Health ──────────────────────────────────────────────
 @app.get("/health")
+@app.get("/api/health")
 def health():
-    return {"status": "ok", "engine": scheduler.status}
+    return {"status": "ok", "service": "venture-iq-api", "engine": scheduler.status}
 
 
 # ══════════════════════════════════════════════════════════

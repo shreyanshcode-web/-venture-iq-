@@ -6,5 +6,27 @@ __v0_jsx-dev-runtime.ts
 # Common ignores
 node_modules/
 .next/
-.env*.local
+dist/
+out/
 .DS_Store
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.db
+*.sqlite
+*.sqlite3
+backend/saved_models/
+
+# Logs and build artifacts
+*.log
+backend_logs.txt
+tsconfig.tsbuildinfo
+*.tsbuildinfo

@@ -2,8 +2,9 @@ export const runtime = "nodejs";
 
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getServerBackendUrl } from "@/lib/backend-url";
 
-const FASTAPI_URL = process.env.FASTAPI_URL || "http://100.65.197.105:8000";
+const FASTAPI_URL = getServerBackendUrl();
 const OLLAMA_URL = process.env.OLLAMA_URL || "http://100.65.197.105:11434";
 const DEFAULT_LLM = "gemma:2";
 const TIMEOUT_MS = 45_000;

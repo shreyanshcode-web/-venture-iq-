@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react"
 import { TopNav } from "@/components/top-nav"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { getClientBackendUrl } from "@/lib/backend-url"
 import dynamic from "next/dynamic"
 
 const DataOrb = dynamic(
@@ -49,7 +50,7 @@ export default function EnginePage() {
     async function handleAction(action: "start" | "stop" | "run-now") {
         setActionLoading(true)
         try {
-            const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:8000"
+            const backendUrl = getClientBackendUrl()
             await fetch(`${backendUrl}/engine/${action}`, { method: "POST" })
             await fetchStatus()
         } catch {

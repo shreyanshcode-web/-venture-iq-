@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { NeuralNetwork } from "@/components/three/neural-network"
+import { getClientBackendUrl } from "@/lib/backend-url"
 
 export function AIValidator() {
 
@@ -18,7 +19,7 @@ export function AIValidator() {
         setResponse(null)
 
         try {
-            const res = await fetch("http://localhost:8000/ideas", {
+            const res = await fetch(`${getClientBackendUrl()}/ideas`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",

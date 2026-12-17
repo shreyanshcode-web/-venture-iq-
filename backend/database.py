@@ -2,19 +2,23 @@ import os
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "mysql+pymysql://ventureuser:strongpassword@100.65.197.105:3306/website"
-)
+DEFAULT_SQLITE_URL = "sqlite:///./ventureiq.db"
+DATABASE_URL = os.getenv("DATABASE_URL") or DEFAULT_SQLITE_URL
 
-engine = create_engine(
-    DATABASE_URL,
-    pool_pre_ping=True,
-    pool_size=20,
-    max_overflow=40,
-    pool_recycle=3600,
-    echo=False,
-)
+engine_kwargs: dict = {"echo": False}
+if DATABASE_URL.startswith("sqlite"):
+    engine_kwargs["connect_args"] = {"check_same_thread": False}
+else:
+    engine_kwargs.update(
+        pool_pre_ping=True,
+        pool_size=20,
+        max_overflow=40,
+        pool_recycle=3600,
+    )
+    if DATABASE_URL.startswith("mysql"):
+        engine_kwargs["connect_args"] = {"connect_timeout": 5}
+
+engine = create_engine(DATABASE_URL, **engine_kwargs)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
